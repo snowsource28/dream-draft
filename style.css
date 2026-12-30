@@ -77,3 +77,5 @@ ul.pl .sa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;min-width:0}
 .ov b{font-size:30px;font-weight:800;line-height:1}
 textarea{width:100%;font:12px/1.4 monospace;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px}.file{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:8px;cursor:pointer;position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .pot{display:inline-block;color:#c98500;font-size:12px;letter-spacing:-1px;white-space:nowrap}.pot i{color:var(--line);font-style:normal}.ov .pot{display:block;font-size:10px;letter-spacing:-1.2px;margin-top:3px}
+.dl .rh th{background:var(--soft);color:var(--ink);font-weight:700;font-size:14px;padding:6px 8px}.dl td{vertical-align:middle}.dl td:first-child{color:var(--sub);font-size:13px}.dl .nmc{white-space:normal;width:100%}.dl small{color:var(--sub);font-size:13px}.dl td:last-child{font-weight:700;font-size:18px}.tc{border-left:5px solid;padding-left:6px;font-size:14px}
+.dl tr.me td{background:var(--goldb)}
