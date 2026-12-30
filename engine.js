@@ -289,15 +289,20 @@ function farmDay(){for(const p of Object.values(G.P)){if(p.t<0||p.lv!==2||p.inj>
     const er=Math.max(0,Math.round((h-hr)*.3+hr*1.4+bb*.25-.3+rn()*.7));q[0]++;q[1]+=sp?1:0;[o,h,hr,bb,so,er,n].forEach((v,k)=>q[6+k]+=v)}}
    else if(rnd()<.62){const b=bR(p,12),q=p.f.b;q[0]++;for(let k=0;k<3+ri(2);k++){q[1]++;const u=rnd();if(u<b.bb*1.2){q[9]++;continue}q[2]++;if(u<b.bb*1.2+b.k*.8){q[10]++;continue}if(u<b.bb*1.2+b.k*.8+b.hr*1.05){q[3]++;q[6]++;q[8]+=1+ri(3);continue}if(rnd()<b.ba){q[3]++;if(rnd()<p.gp/100)q[4]++;if(rnd()<.2)q[8]++}}}}}
 // ---- 成長（毎月。1年で6回）----
-function ageCurve(p){const a=p.age-(p.ty||0)*1.6;const pit=isP(p);return a<=19?4.2:a<=21?3.5:a<=23?2.4:a<=25?1.2:a<=27?.3:a<=29?-.4:a<=31?-1.2:a<=33?-2.2:a<=35?-3.3:a<=37?-4.6:-6.2}
+function ageCurve(p){const a=p.age-(p.ty||0)*1.6;const pit=isP(p);return a<=19?3.8:a<=21?3.2:a<=23?2.4:a<=25?1.9:a<=27?1.8:a<=29?1.3:a<=31?.4:a<=33?-1:a<=35?-2.6:a<=37?-4.2:-6.2}
 const GB=[-2.6,-3.4];// 打者と投手の伸びの差をならす定数
 function grow(p,m=1/6){const t=p.t>=0?team(p.t):null,co=t?t.co:{},pit=isP(p);const sk=pit?co.pit?.s||1:co.bat?.s||1,df=co.def?.s||1,fm=co.farm?.s||1,cr=co.care?.s||1;
  let g=ageCurve(p)+(p.pt||0)*(p.age<=27?1.5:.6)+(pit?GB[1]:GB[0]);if(p.age<=23)g+=(fm-2.5)*.55;const use=p.lv===1?.35:p.age<=23?.25:-.1;g+=use;if(g<0)g*=1.18-cr*.07;
  const n=p.r.length,d=[];for(let k=0;k<n;k++){let x=g;if(pit)x+=(sk-2.5)*.45;else if(k<3)x+=(sk-2.5)*.45;else x+=(df-2.5)*.5;
   if(!pit&&k===3)x=x*.6-Math.max(0,p.age-26)*.32;if(!pit&&k===4)x=x*.45-Math.max(0,p.age-31)*.2;if(pit&&k===4)x=x*.5;
   if(p.tr){const hit=(pit?p.tr-1===k:[0,1,2,3,5][p.tr-1]===k||(p.tr===5&&k===4));x+=hit?3:-.55}
-  if(x>0)x*=clamp((91-p.r[k])/37,0,1.1);if(p.r[k]>78)x-=Math.min(3.5,(p.r[k]-78)*.2);const v=x*m+rn()*(.8)*Math.sqrt(m);p.r[k]=clamp(Math.round((p.r[k]+v)*10)/10,1,130);d.push(v)}
+  if(x>0)x*=clamp((87-p.r[k])/36,0,1.1);if(p.r[k]>74)x-=Math.min(3.5,(p.r[k]-74)*.17);const v=x*m+rn()*(.8)*Math.sqrt(m);p.r[k]=clamp(Math.round((p.r[k]+v)*10)/10,1,130);d.push(v)}
  if(!pit)p.k=clamp(Math.round((p.k-(g>0?g*.12:g*.06)*m)*10)/10,5,42);return d}
+// 将来性（星1〜5）：いまの力と年齢から、ふつうに育った場合の全盛期を見積もる。素質は少しぼかして見せる
+function peak(p){const pit=isP(p),q={...p,r:p.r.slice()},pt=(p.pt||0)*.8+(hash([...String(p.n)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7),31)-.5)*.8;let b=ovr(p);
+ for(let a=p.age;a<30;a++){q.age=a;let g=ageCurve(q)+pt*(a<=27?1.5:.6)+(pit?GB[1]:GB[0])+.3;for(let k=0;k<q.r.length;k++){let x=g;if(!pit&&k===3)x=x*.6-Math.max(0,a-26)*.32;if(!pit&&k===4)x*=.45;if(pit&&k===4)x*=.5;if(x>0)x*=clamp((87-q.r[k])/36,0,1.1);q.r[k]=clamp(q.r[k]+x,1,130)}b=Math.max(b,ovr(q))}return b}
+const potS=p=>{const o=ovr(p),b=peak(p);return(b-o)*1.5+Math.max(0,b-38)*.62-Math.max(0,p.age-22)*3};
+const pot=p=>{const s=potS(p);return s>=15?5:s>=9.5?4:s>=4?3:s>=-3?2:1};
 function monthly(){const before={};for(const p of Object.values(G.P))if(p.t===G.me)before[p.i]=ovr(p);const up=[];for(const p of Object.values(G.P)){grow(p);abMonth(p);p.cd=clamp(Math.round(p.cd*.4+rn()*1.1),-2,2);if(p.br&&p.br.length<7&&p.t>=0&&rnd()<(p.tr===4?.035:.004)){const c=pick(Object.keys(BR).filter(x=>!p.br.includes(x)&&!('FP'.includes(x)&&/[FP]/.test(p.br))));p.br+=c;if(p.bv)p.bv+='1';p.r[3]=clamp(p.r[3]+1.5,1,130);if(p.t===G.me)news(`${p.n}が新しい変化球「${BR[c]}」を習得`,'up')}}
  for(const p of roster(G.me)){const d=ovr(p)-before[p.i];if(d>=2)up.push([p,d])}up.sort((a,b)=>b[1]-a[1]);if(up.length)news('成長：'+up.slice(0,5).map(([p,d])=>`${p.n}（総合+${d}）`).join('、'),'up')}
 // ---- 1日進める ----
@@ -570,7 +575,7 @@ function upV3(){const M={};for(const a of NP||[])M[nk(a[1])+a[3]]=a;const dy=G.y
  if(isP(p)&&a[19]){const q=a[18].slice(3),ex=[...p.br||''].filter(c=>!q.includes(c));p.vo=Math.round((+a[18].slice(0,3)-spBase({...p,r:a[11],age:a[3]}))*10)/10;p.br=q;p.bv=a[19];p.b3=a[11][3]*.7+a[11][0]*.3}
  for(let i=0;i<a[16].length;i+=3){const c=a[16].slice(i,i+3);if(aOf(p)[c.slice(0,2)]==null)setAb(p,c.slice(0,2),+c[2])}}G.v=3}
 const load=s=>{G=typeof s==='string'?JSON.parse(s):s;ovK='';for(const p of Object.values(G.P))if(isP(p))mkPit(p,p.i);(G.rd?.c||[]).forEach(p=>isP(p)&&mkPit(p,p.id+G.y*200));if(!G.over&&G.diff==null){initGM(1);if(G.cal0)G.cal=G.cal0;delete G.ga;delete G.env}if((G.v||1)<2)upV2();if(G.v<3)upV3();return G};
-return{_t:{cpuRenew,cpuForeign,cpuFill,cpuCoach,GB},get G(){return G},lim,setOV:o=>OV=o,setNPB:o=>NP=o,sh,shD,abs_,abSum,aOf,AB,abN,TEAMS,POS,PORD,BAB,PAB,TRB,TRP,COACH,STG,INT,SLOT,REG,FRMAX,isP,war,fut,ovr,grade,market,newGame,save,load,team,roster,payroll,coachPay,room,drStart,drPool,drCan,drBid,drBest,drCpu,drMe,drPass,drTurn,drAuto,drNext,drFinish,drOrder,
+return{pot,potS,peak,_t:{cpuRenew,cpuForeign,cpuFill,cpuCoach,GB},get G(){return G},lim,setOV:o=>OV=o,setNPB:o=>NP=o,sh,shD,abs_,abSum,aOf,AB,abN,TEAMS,POS,PORD,BAB,PAB,TRB,TRP,COACH,STG,INT,SLOT,REG,FRMAX,isP,war,fut,ovr,grade,market,newGame,save,load,team,roster,payroll,coachPay,room,drStart,drPool,drCan,drBid,drBest,drCpu,drMe,drPass,drTurn,drAuto,drNext,drFinish,drOrder,
  autoDepth,autoReg,autoOrder,autoPit,regIssues,reg1,cnt1,defAt,batScore,healthy,dateOf,ds,dayOf,openDate,startSeason,stepDay,nextGame,nextSP,table,pct,gb,bs,ps,avg3,seasonWar,leaders,endRegular,psStep,rdStart,rdBid,rdCpu,rdMe,rdPass,rdOrd,rdFinish,rdBest,BON,toOff,release,cutScore,cpuCut,stCut,ask,sign,need2,faOK,prefY,mood,yen,lowLim,faDeclare,stRenew,faPool,faRank,faComp,faRivals,stFa,faDone,DIFF,diff,goalN,forecast,addMax,addBud,nego,feel,talk,breakup,mlbOdds,compCash,compList,compDo,compPick,protAuto,protVal,faLeft,faNear,speed,balls,brk,shop,outList,stance,ofrOK,cpuTrades,gdElig,gdPick,gdStart,stGd,canTrade,tradeEval,trade,ovList,ovSign,ovClosed,stMarketEnd,hire,keepCoach,stCamp,autoTrain,careerLine,eraOf,offRuns,cleanOrd,news,fillMe}
 })();
 if(typeof module!=='undefined')module.exports=E;
