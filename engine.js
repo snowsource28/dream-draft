@@ -1,0 +1,576 @@
+// ドリームドラフト＆ペナント：計算部分（画面に依存しない）
+'use strict';
+const E=(()=>{
+const TEAMS=[
+ {id:'t',n:'阪神',f:'阪神タイガース',lg:0,c:'#f5c400',x:'#111'},{id:'g',n:'巨人',f:'読売ジャイアンツ',lg:0,c:'#f26a1b',x:'#111'},
+ {id:'db',n:'DeNA',f:'横浜DeNAベイスターズ',lg:0,c:'#0a5fb4',x:'#fff'},{id:'c',n:'広島',f:'広島東洋カープ',lg:0,c:'#d3121d',x:'#fff'},
+ {id:'s',n:'ヤクルト',f:'東京ヤクルトスワローズ',lg:0,c:'#12806a',x:'#fff'},{id:'d',n:'中日',f:'中日ドラゴンズ',lg:0,c:'#0b3d91',x:'#fff'},
+ {id:'h',n:'ソフトバンク',f:'福岡ソフトバンクホークス',lg:1,c:'#f7d117',x:'#111'},{id:'l',n:'西武',f:'埼玉西武ライオンズ',lg:1,c:'#1f366a',x:'#fff'},
+ {id:'f',n:'日本ハム',f:'北海道日本ハムファイターズ',lg:1,c:'#01609a',x:'#fff'},{id:'b',n:'オリックス',f:'オリックス・バファローズ',lg:1,c:'#8a7328',x:'#fff'},
+ {id:'m',n:'ロッテ',f:'千葉ロッテマリーンズ',lg:1,c:'#30343b',x:'#fff'},{id:'e',n:'楽天',f:'東北楽天ゴールデンイーグルス',lg:1,c:'#870f25',x:'#fff'}];
+// 2026年の順位の逆順（リーグ交互）。2巡目の指名順に使う
+const REV26=[5,11,4,10,3,9,2,8,1,7,0,6];
+const POS={P:'先発',Q:'救援',C:'捕手',1:'一塁',2:'二塁',3:'三塁',S:'遊撃',O:'外野',D:'DH'};
+const PORD='PQC123SO';
+const BAB=['ミート','長打','選球','走力','肩力','守備'],PAB=['球威','制球','重さ','変化','スタミナ'];
+const TRB=['バランス','ミート型','長打型','選球型','走塁型','守備型'],TRP=['バランス','球速型','制球型','重い球型','変化球型','スタミナ型'];
+const COACH=[['bat','打撃コーチ','打者の成長'],['pit','投手コーチ','投手の成長'],['def','守備走塁コーチ','守備・走塁の成長'],['farm','2軍監督','23歳以下の成長'],['care','トレーナー','ケガ予防と回復、衰えの抑制']];
+const SLOT=70,REG=31,FRMAX=5,MINSAL=550;
+let G=null,OV=null;
+const isP=p=>p.pos==='P'||p.pos==='Q';
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+// ---- 乱数 ----
+function rnd(){let t=G.rs=(G.rs+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,1|t);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const ri=n=>Math.floor(rnd()*n);
+const rn=()=>{let s=0;for(let i=0;i<6;i++)s+=rnd();return(s-3)*1.414};
+const pick=a=>a[ri(a.length)];
+const shuf=a=>{for(let i=a.length;i>1;){const j=ri(i--);[a[i],a[j]]=[a[j],a[i]]}return a};
+const hash=(a,b)=>{let t=Math.imul(a+77,2654435761)^Math.imul(b+13,1597334677);t=Math.imul(t^t>>>15,2246822519);t^=t>>>13;return((t^t>>>16)>>>0)/4294967296};
+// ---- 球速と変化球 ----
+// 主な投手の最高球速と持ち球の目安。載っていない投手は成績から推定する
+const KN={"マルティネス":"161PKS","オスナ":"160TSH2","スチュワート・ジュニア":"160CTPS","徐若熙":"158HSCT","有原航平":"155HFT2CS","則本昂大":"158FSHC","伊藤大海":"156SWTPCH","平良海馬":"160SPT2WCH","モイネロ":"158HCS","東克樹":"152HTSC2","加藤貴之":"148STCFH","ジャクソン":"157KHT2","西勇輝":"148SUHC","山﨑康晃":"1542PS","マチャド":"161PS","才木浩人":"157FSC","髙橋光成":"155FTSC","上沢直之":"153FSCT","山﨑福也":"150HCST","ヘルナンデス":"160PS","戸郷翔征":"154FSCT","村上頌樹":"150PTCHS","エスピノーザ":"156SCH2","宮城大弥":"153HCSF","髙橋宏斗":"158PTCS","柳裕也":"149TCHS","森下暢仁":"156TCHS","石井大智":"154NTC","岩崎優":"148SH","カスティーヨ":"160SF2","大瀬良大地":"154TSCF","床田寛樹":"152ST2C","栗林良吏":"156FTC","小笠原慎之介":"152CHS","岸孝之":"150CHST","山﨑伊織":"153SFTUC","大勢":"160FST","松本裕樹":"159FSTC","田口麗斗":"150SH2","大野雄大":"1512SFH","大関友久":"151HFSC","隅田知一郎":"150HFCTS","九里亜蓮":"149SHCTN2","石川柊太":"152KFST","前田健太":"150SHPCT","西野勇士":"150FSC","中川皓太":"151S2","高梨雄平":"144SUN","小島和哉":"149HSTC","伊藤将司":"148TH2CS","伊勢大夢":"155FS","種市篤暉":"155FSPT","大竹耕太郎":"146HSCT2","島内颯太郎":"157HST","松山晋也":"159FS","清水達也":"156FSC","藤井皓哉":"156FST","石山泰稚":"155SFC","益田直也":"153NS","藤嶋健人":"150PSC","東浜巨":"153NTCS","田嶋大樹":"153SCHF","森浦大輔":"150HS","田中将大":"156PSTC2","松葉貴大":"147TCHS2","田中正義":"157FS","森原康平":"154FST","岩貞祐太":"150SHF","及川雅貴":"153STC","宋家豪":"159SH","北山亘基":"157FCST","船迫大雅":"151SU2","大西広樹":"150SU","小川泰弘":"152FTCHS","鈴木翔天":"153FSH","河野竜生":"151STH","桐敷拓馬":"151SH2T","藤浪晋太郎":"162PTS","藤平尚真":"156FS","杉山一樹":"160FS","石田健大":"150SH","山岡泰輔":"153SCHT","酒居知史":"151FS","吉村貢司郎":"153FTCS","清水昇":"151FCS","古林睿煬":"157SCH","涌井秀章":"153SNCHT","大津亮介":"151HTCSF","甲斐野央":"160FST","宮西尚生":"148SN","岩嵜翔":"159FS","大貫晋一":"151PSTC","木澤尚文":"156UTS","早川隆久":"155HTSC","津森宥紀":"154SUH","杉浦稔大":"153FS","湯浅京己":"156FS","入江大生":"159FS","横山陸人":"156NSC","曽谷龍平":"153SFTC","平野佳寿":"156FS","齋藤友貴哉":"160SF","鈴木昭汰":"152SHT2","青柳晃洋":"149SNTH","西口直人":"155FST","赤星優志":"152STUCF","金村尚真":"151TSCFU","藤井聖":"150STHC","田中瑛斗":"152US","高橋奎二":"154HSC","山﨑颯一郎":"160FCS","福谷浩司":"153PTCS","唐川侑己":"148TCS","坂本裕哉":"149HTS","渡邉勇太朗":"154SCFT","高梨裕稔":"149FSC","達孝太":"155FSCT","荘司宏太":"151HS","荘司康誠":"156SPCT","與座海人":"141CNS","松本航":"155SCPTH","古謝樹":"152SPTH","武内夏暉":"1532HSC","井上温大":"151SFCT","森翔平":"150THCSF","佐藤隼輔":"155SH","塹江敦哉":"152S","奥川恭伸":"154SFC","髙橋遥人":"152T2SH","平良拳太郎":"149SNCT","山下舜平大":"161CFS","西舘勇陽":"156TCFS","金丸夢斗":"153HFSC","山野太一":"150STCH","田中晴也":"153SFC","竹田祐":"152FTSC","細野晴希":"158SPT2C","堀瑞輝":"150S","尾形崇斗":"159SFC","前田悠伍":"150HCS","工藤泰成":"159SF","浜地真澄":"152TFC"};
+const BR={S:'スライダー',W:'スイーパー',C:'カーブ',K:'ナックルカーブ',F:'フォーク',P:'スプリット',H:'チェンジアップ',T:'カットボール',U:'シュート',N:'シンカー',2:'ツーシーム',V:'縦スライダー',R:'スラーブ',J:'スローカーブ',Z:'スクリュー'};
+const spBase=p=>148.8+(p.r[0]-50)*.15+(p.pos==='Q'?1.6:0)-(p.th==='L'?1.4:0)-Math.max(0,p.age-34)*.4;
+function mkPit(p,sd){if(p.br)return p;if(p.vb&&p.bv){p.vo=Math.round((+p.vb.slice(0,3)-spBase(p))*10)/10;p.br=p.vb.slice(3)||'S';p.b3=p.r[3]*.7+p.r[0]*.3;return p}const k=KN[p.n.replace(/[\s　]/g,'')],u=j=>hash(sd*13+j,771);if(k&&p.o!=null){p.vo=Math.round((+k.slice(0,3)-spBase(p))*10)/10;p.br=k.slice(3);return p}
+ if(p.vb){p.vo=Math.round((+p.vb.slice(0,3)-spBase(p))*10)/10;p.br=p.vb.slice(3)||'S';return p}
+ p.vo=Math.round((u(1)+u(2)+u(3)-1.5)*6*10)/10;const n=clamp(Math.round((p.pos==='P'?3.1:2)+(p.r[3]-45)/40+u(4)*1.6-.6),1,6);let q='',L=[['S',9],['F',6],['C',p.pos==='P'?5:2],['H',p.th==='L'?7:3],['T',5],['P',3],['2',p.fr?5:2],['U',2],['N',1.5],['W',p.fr?3:1],['K',1]];
+ for(let j=0;j<n;j++){let x=u(9+j)*L.reduce((a,b)=>a+b[1],0),i=0;while((x-=L[i][1])>0&&i<L.length-1)i++;q+=L[i][0];const c=L[i][0];L.splice(i,1);if('FP'.includes(c))L=L.filter(a=>!'FP'.includes(a[0]))}p.br=q;return p}
+const speed=p=>clamp(Math.round(spBase(p)+(p.vo||0)),125,170);
+// [球種, 変化量1〜7]
+function balls(p){if(p.bv){const g=(p.r[3]*.7+p.r[0]*.3-p.b3)/18;return[...p.br].map((c,k)=>[BR[c],clamp(Math.round((+p.bv[k]||1)+g*(k?.6:1)),1,7)]).sort((a,b)=>b[1]-a[1])}const n=p.br?.length||1,W=[1,.78,.6,.46,.36,.3,.26,.22].slice(0,n),t=W.reduce((a,b)=>a+b,0),T=1.2+p.r[3]*.088+p.r[0]*.035+n*.45;return[...(p.br||'S')].map((c,k)=>[BR[c],clamp(Math.round(T*W[k]/t),1,7)])}
+const brk=p=>balls(p).reduce((a,b)=>a+b[1],0);
+// ---- 見せる能力値：日本とメジャーを同じ物差しに乗せる（計算は元の値のまま。50が日本の1軍平均あたり）----
+const SHB=[[50,.72],[50,.72],[50,.72],[50,.78],[50,.95],[50,.95]],SHP=[[56,.9],[56,.8],[56,.75],[56,.72],[52,.8]];
+const soft=x=>x>85?85+13.5*(1-Math.exp((85-x)/23)):x;
+const sh=(p,k)=>{const[c,g]=(isP(p)?SHP:SHB)[k];return clamp(Math.round(soft(c+(p.r[k]-50)*g)),1,99)};
+const shD=v=>clamp(Math.round(soft(50+(v-50)*.95)),1,99);
+// ---- 特殊能力 ----  2=◎ 1=○ 0=×（赤）
+const AB={
+ CH:['チャンス','得点圏にランナーがいると打力が{上がる|下がる}'],VL:['対左','左投手への打力が{上がる|下がる}'],AV:['アベレージヒッター','ヒットが出やすい'],PW:['パワーヒッター','ホームランが出やすい'],SE:['選球眼','四球を選びやすい'],NB:['粘り打ち','三振しにくい'],IH:['内野安打','足で稼ぐ安打が増える'],SB:['盗塁','{盗塁が増え、成功しやすい|盗塁を失敗しやすい}'],RU:['走塁','次の塁まで進みやすい'],BT:['バント','送りバントが決まりやすい'],PH:['代打','代打で出ると打力が上がる'],MS:['守備職人','チームの失点を減らす'],LB:['レーザービーム','外野からの送球で走者の進塁を防ぐ'],CT:['キャッチャー','先発マスクだと投手の力を引き出す'],KS:['三振','三振が多い'],GD:['併殺','併殺打が多い'],
+ PI:['対ピンチ','得点圏にランナーを背負うと{力が増す|打たれやすい}'],PL:['対左打者','左打者に{強い|弱い}'],NO:['ノビ','直球で空振りを取りやすい'],KR:['キレ','変化球で打ち取りやすい'],KO:['奪三振','三振を取りやすい'],OM:['重い球','ホームランを打たれにくい'],HK:['低め','四球とホームランが減る'],ST:['尻上がり','先発で6回から調子が上がる'],UT:['打たれ強さ','3失点してからも{崩れにくい|崩れやすい}'],QK:['クイック','盗塁を{防ぎやすい|許しやすい}'],KT:['回復','疲れが早く抜ける'],SL:['スロースターター','初回に打たれやすい'],IP:['一発','ホームランを打たれやすい'],FB:['四球','四球を出しやすい'],
+ KG:['ケガしにくさ','ケガを{しにくい|しやすい}']};
+const PAB_='PI PL NO KR KO OM HK ST UT QK KT SL IP FB KG'.split(' '),NEGO='KS GD SL IP FB'.split(' '),PLAIN='AV PW MS LB SL IP FB KS GD'.split(' ');
+const abO=new WeakMap(),NOAB={};
+const aOf=p=>{if(!p.ab)return NOAB;let o=abO.get(p.ab);if(!o){o={};for(const c of p.ab)o[c.slice(0,2)]=+c[2];abO.set(p.ab,o)}return o};
+const abN=c=>{const k=c.slice(0,2),l=+c[2];return AB[k][0]+(PLAIN.includes(k)?'':'×○◎'[l])};
+const abT=c=>AB[c.slice(0,2)][1].replace(/\{(.*?)\|(.*?)\}/,(_,a,b)=>c[2]==='0'?b:a);
+const abs_=p=>(p.ab||[]).slice().sort((a,b)=>b[2]-a[2]).map(c=>({c,n:abN(c),l:+c[2],t:abT(c)}));
+const abSum=p=>(p.ab||[]).reduce((a,c)=>a+(+c[2]||-1),0);
+// 能力値から当然つくもの。[コード, 値, ○の線, ◎の線]。マイナスは低いほど付く
+function abRule(p){const r=p.r,o=[];if(isP(p)){const v=speed(p);o.push(['NO',v>=150?r[0]+(v-152)*1.2:0,70,86],['KR',r[3]+(balls(p)[0][1]>=5?4:0),72,90],['KO',r[0],74,99],['HK',r[1],74,92],['OM',r[2],72,99],['IP',-r[2],-27,0],['FB',-r[1],-26,0])}
+ else o.push(['AV',r[0],75,999],['PW',r[1],77,999],['SE',r[2],80,96],['NB',-p.k,-13.5,-9],['KS',p.k,28.5,999],['RU',r[3],71,82],['IH',r[3]+(p.bt==='L'?4:-4),75,99],['MS',p.pos==='C'?0:r[5],68,999],['LB',p.pos==='O'?r[4]:0,63,999],['CT',p.pos==='C'?r[5]:0,61,71]);return o}
+const setAb=(p,k,l)=>{p.ab=(p.ab||[]).filter(c=>c.slice(0,2)!==k);if(l!=null)p.ab.push(k+l)};
+function mkAb(p,x,sd,real){if(p.ab)return p;p.ab=[];for(let i=0;i+2<(x||'').length;i+=3)p.ab.push(x.slice(i,i+3));
+ for(const[k,v,a,b]of abRule(p))if(v>=a)setAb(p,k,NEGO.includes(k)?0:v>=b?2:1);
+ if(real)return p; // 実在の選手は、成績や能力値に根拠があるものだけ。架空の選手には相性なども目安でつける
+ const u=j=>hash(sd*17+j,907),z=(k,a,b,j)=>{if(aOf(p)[k]!=null)return;const t=u(j);t<a?setAb(p,k,1):t>1-b&&setAb(p,k,0)};
+ if(isP(p)){z('PL',.12,.1,1);z('PI',.08,.08,5);z('QK',.14,.12,2);z('UT',.12,.1,3);if(p.pos==='P'&&u(4)<.08&&aOf(p).ST==null)setAb(p,'SL',0)}
+ else{z('VL',.13,.1,1);z('CH',.09,.07,5);z('SB',p.r[3]>=62?.25:0,p.r[3]<50&&p.r[3]>35?.08:0,2);z('BT',p.r[1]<46?.14:.02,0,3)}
+ if(aOf(p).KG==null&&u(9)<.07)setAb(p,'KG',0);return p}
+// 毎月：能力に見合えば付き、衰えると消える
+function abMonth(p){if(p.t<0)return;const me=p.t===G.me,say=(t,c)=>me&&news(`${p.n}${t}`,c);if(!p.ab)p.ab=[];const co=team(p.t).co,sk=(isP(p)?co.pit?.s:co.bat?.s)||2;
+ for(const[k,v,a,b]of abRule(p)){const c=aOf(p)[k],neg=NEGO.includes(k),t=neg?0:v>=b?2:1;if(v>=a&&(c==null||c<t)){if(rnd()<(neg?.12:.3)){setAb(p,k,t);neg||say(`が特殊能力「${abN(k+t)}」を身につけた`,'up')}}else if(c!=null&&(v<a-(neg?2:5)||c===2&&v<b-4)&&rnd()<.3){const n=c===2&&v>=a-5?1:null;setAb(p,k,n);if(n==null)say(neg?`が「${abN(k+c)}」を克服`:`の特殊能力「${abN(k+c)}」が消えた`,neg?'up':'')}}
+ if(rnd()<(p.lv===1?.006:.003)*(1+sk*.25)*(p.age<=30?1.3:.7)){const L=isP(p)?['PI','PL','UT','QK',p.pos==='P'?'ST':'KT']:['CH','VL','BT','PH',p.r[3]>55?'SB':'CH'],k=pick(L),c=aOf(p)[k];if(c!==2){const n=c==null?1:c+1;setAb(p,k,c===0?null:n);say(c===0?`が「${abN(k+0)}」を克服`:`が特殊能力「${abN(k+n)}」を身につけた`,'up')}}
+ if(aOf(p).SL===0&&rnd()<.02){setAb(p,'SL');say('が「スロースターター」を克服','up')}}
+// ---- 選手の価値 ----
+const L={k:.216,bb:.093,hr:.0252,ba:.2835};
+function bR(p,d=0){const r=p.r,avg=.244+(r[0]+d-50)/900,hr=.0215*Math.pow(2,(r[1]+d*.6-50)/30),bb=clamp(.082+(r[2]-50)/750,.018,.2),k=clamp(p.k/100-(d/900),.04,.45),ab=1-bb-.012;
+ let ba=(avg*ab-hr)/Math.max(ab-k-hr,.3);return{k,bb,hr,ba:clamp(ba,.17,.45)}}
+function pR(p,d=0){const r=p.r;return{k:clamp(.205+(r[0]+d-50)/320,.07,.42),bb:clamp(.0915-(r[1]+d-50)/700,.022,.2),hr:clamp(.0225-(r[2]+d-50)/2800,.006,.05),ba:clamp(.2855-(r[3]+d-50)/1500,.235,.35)}}
+function offRuns(p){const b=bR(p),h=(1-b.bb-b.k-b.hr-.012)*b.ba,x=h*p.gp/100;return 600*((h-x)*.45+x*.77+b.hr*1.4+b.bb*.31-(1-h-b.hr-b.bb)*.255)+(p.r[3]-50)*.06}
+const DW={C:.42,S:.42,2:.34,3:.26,O:.26,1:.08,D:0},PV={C:13,S:9,2:5,3:3,O:1,1:-5,D:-8};
+function defAt(p,pos){if(pos==='D')return 50;if(isP(p))return 1;let m=p.pos===pos?0:p.sec.includes(pos)?-6:null;if(m===null){const inf='123S';m=pos==='1'?-14:pos==='C'?-45:pos==='O'?(p.r[3]>50?-16:-24):inf.includes(p.pos)?(p.pos==='1'?-34:-15):-36}return Math.max(1,p.r[5]*.75+p.r[4]*.25+m)}
+const defRuns=(p,pos)=>(defAt(p,pos)-52)*DW[pos]+(pos!=='D'&&aOf(p).MS?1.5:0);
+const batScore=(p,pos)=>offRuns(p)+defRuns(p,pos);
+function eraOf(p){const r=pR(p),bip=1-r.k-r.bb-r.hr,h=bip*r.ba;return Math.max(.8,(h*.5+r.hr*1.42+r.bb*.32-(1-h-r.bb-r.hr)*.105)*38.2*.92+1.02)}
+const PW=(p,w)=>w>0?w*(p.pos==='P'?1.7:2.2):w;// 投手の価値を野手と同じ物差しにそろえる
+function war(p){if(isP(p)){const e=eraOf(p);return PW(p,p.pos==='P'?(4.6-e)*(95+p.r[4]*.8)/9/8.6:(4.15-e)*62*1.5/9/8.6)}
+ return(offRuns(p)+defRuns(p,p.pos)+PV[p.pos]+17)/9.2}
+const market=w=>Math.round((650+3400*Math.pow(Math.max(0,w),1.6))/10)*10;
+function fut(p){const w=war(p),a=p.age;const up=a<=20?2.3:a<=22?1.8:a<=24?1.2:a<=26?.6:a<=29?.1:a<=31?-.4:a<=33?-.9:-1.6;return w+up+(p.pt||0)*.0}
+const tradeV=p=>{const w=Math.max(0,war(p)),f=Math.max(0,fut(p)),s=w*.55+f*.6;const y=Math.max(1,p.yr);return Math.pow(s,1.45)*10-Math.max(0,p.sal-market(w))/1800*Math.min(y,3)};
+const grade=v=>v>=90?'S':v>=80?'A':v>=70?'B':v>=60?'C':v>=50?'D':v>=40?'E':v>=20?'F':'G';
+// 総合（1〜99）：WARを見やすい数値にする。日本のトップが80台前半、メジャーのトップが90台
+const ovW=w=>{let x=44+w*6.4;return x>76?76+(x-76)*.55:x};
+const ovr=p=>{const w=war(p);return clamp(Math.round(p.pos==='Q'?w>0?ovW(w*1.65):44+w*14:ovW(w)),1,99)};
+// ---- 初期化 ----
+const blankS=()=>({b:[0,0,0,0,0,0,0,0,0,0,0,0,0,0],p:[0,0,0,0,0,0,0,0,0,0,0,0,0]});
+// b: G PA AB H 2B 3B HR R RBI BB SO SB CS SH / p: G GS W L SV HLD OUT H HR BB SO ER BF
+function mkP(o){const p=Object.assign({i:G.nid++,n:'?',age:25,bt:'R',th:'R',pos:'O',sec:'',r:[],k:20,gp:23,sal:MINSAL,yr:1,fr:0,fa:0,sv:0,t:-1,lv:2,inj:0,ft:0,cd:0,tr:0,pt:0,ty:0,s:blankS(),f:blankS(),h:[],lg:[],rc:[],mv:[]},o);if(isP(p)&&p.r.length)mkPit(p,p.i);if(p.r.length)mkAb(p,p.xb,p.i);delete p.xb;delete p.vb;G.P[p.i]=p;return p}
+function newGame(npb,opt){
+ G={v:3,rs:(opt.seed||Date.now())|0,nid:1,y:2027,ph:'draft',day:0,me:opt.me,eq:opt.eq?1:0,P:{},T:[],ovT:{},news:[],hist:[],rec:{},cal:[-1.2,1.3],opt:{autoReg:0},fx:0};
+ const ix=Object.fromEntries(TEAMS.map((t,i)=>[t.id,i])),pay=TEAMS.map(()=>0);
+ for(const a of npb){const[t,n,no,age,bt,th,pos,sec,sal,fr,fa,r0,k,gp,s1,s2,ax,,vb,bv]=a,r=r0.slice();pay[ix[t]]+=sal;
+  const p=mkP({n:n.replace(' ','　'),age,bt,th,pos,sec,r,k,gp,sal,fr,fa});p.o=ix[t];if(isP(p)){delete p.br;if(bv){p.vb=vb;p.bv=bv}mkPit(p,p.i);delete p.vb}delete p.ab;mkAb(p,ax,p.i,1);p.l1=s1;p.l2=s2;
+  p.sv=fa?8:Math.round(clamp(sal>3000?(age-23)*.85:sal>1200?(age-23)*.5:(age-25)*.2,0,7));
+  p.yr=(!fr&&sal>=15000&&rnd()<.5)?2+ri(2):1;p.pt=rn()*1.1;p.ty=rnd()<.2?-1:rnd()<.25?1:0;p.mv=[`2026年 ${TEAMS[ix[t]].n}`]}
+ const avg=pay.reduce((a,b)=>a+b)/12;
+ G.T=TEAMS.map((t,i)=>{const base=Math.round((opt.eq?avg:pay[i])*1.15/100)*100;return{i,base,bud:base,spent:0,cash:0,w:0,l:0,d:0,rf:0,ra:0,hw:[0,0],iw:0,il:0,ord:[],rot:[],cl:0,su:[],ri:0,co:{},man:0,form:[],fans:50}});
+ for(const t of G.T)for(const c of COACH)t.co[c[0]]=mkCoach(c[0],2+ri(2));
+ G.cands=mkCands();
+ G.ph='draft';G.dr=null;initGM(opt.diff??1);return G}
+const SN='佐藤 鈴木 高橋 田中 伊藤 渡辺 山本 中村 小林 加藤 吉田 山田 佐々木 山口 松本 井上 木村 林 斎藤 清水 山崎 森 池田 橋本 阿部 石川 山下 中島 石井 小川 前田 岡田 長谷川 藤田 後藤 近藤 村上 遠藤 青木 坂本 斉藤 福田 太田 西村 藤井 金子 岡本 藤原 中野 三浦 原田 中川 松田 竹内 小野 田村 中山 和田 石田 森田 上田 原 内田 柴田 酒井 宮崎 横山 高木 安藤 宮本 大野 小島 谷口 今井 工藤 高田 増田 丸山 杉山 村田 大塚 新井 小山 平野 藤本 河野 上野 野口 武田 松井 千葉 岩崎 菅原 木下 久保 佐野 野村 松尾 市川 菊地 杉本 古川 大西 島田 水野 桜井 高野 渡部 吉川 山内 西田 飯田 菊池 西川 小松 北村 安田 五十嵐 川口 平田 関 中田 久保田 服部 東 岩田 土屋 川崎 福島 本田 辻 樋口 秋山 田口 永井 山中 中西 吉村 川上 大橋 石原 松岡 馬場 浜田 森本 星野 矢野 浅野 大久保 吉岡 荒木 熊谷 黒田 堀 尾崎 望月 永田 内藤 松村 西山 大谷 平井 大島 岩本 片山 本間 早川 横田 岡崎 荒井 大石 鎌田 成田 宮田 小田 石橋 篠原 須藤 河合 高山 栗原 伊東 三宅 松原 福井 奥村 白石'.split(' ');
+const GN='大翔 蓮 颯太 悠斗 陽翔 健太 翔太 拓海 駿 大輝 海斗 陸 悠真 樹 蒼 湊 航 隼人 翼 和真 直樹 亮太 智也 雄大 一輝 優斗 涼 晴翔 拓真 大和 奏太 匠 光希 勇気 竜也 将吾 啓太 俊介 慎吾 雅人 圭佑 康平 裕也 恭平 諒 真也 龍之介 虎太郎 琉生 朝陽 一真 遼 凌 壮真 大地 健斗 怜央 泰雅 蒼空 泰成 祐希 恵太 宏太 弘樹 達也 元気 晃 仁 誠 剛 純平 太一 聖也 修斗 凱 開 快 廉 晴 暖 瑛太 岳 仁志'.split(' ');
+const FN='Miller Johnson Davis Ramirez Santos Reyes Castillo Brooks Hughes Foster Medina Vargas Coleman Parker Morales Rojas Bennett Peralta Guzman Hayes Sanders Ortega Bryant Price Mejia Rosario Carter Powell Nunez Walsh Figueroa Holland Sosa Barnes Fields Duran Hunter Lowe Cordero Beltran'.split(' '),FF='Jake Carlos Luis Tyler Ryan Jose Kyle Miguel Josh Brandon Juan Matt Cody Rafael Zach Andres Trevor Hector Austin Edwin Chris Pedro Nick Angel Derek Omar Logan Victor'.split(' ');
+const jname=()=>pick(SN)+'　'+pick(GN);
+const mkCoach=(k,s)=>({k,n:jname(),s,sal:[0,800,1500,3000,6000,11000][s]+ri(5)*100,yr:1+ri(2)});
+function mkCands(){const o={};for(const c of COACH){o[c[0]]=[5,4,4,3,3,2].map(s=>mkCoach(c[0],s));}return o}
+// ---- ドリームドラフト ----
+const team=i=>G.T[i];
+const roster=i=>Object.values(G.P).filter(p=>p.t===i);
+const coachPay=t=>Object.values(t.co).reduce((a,c)=>a+(c?c.sal:0),0);
+const payroll=i=>roster(i).reduce((a,p)=>a+p.sal,0);
+const room=i=>G.T[i].bud-payroll(i)-coachPay(G.T[i])-G.T[i].spent;
+const NEED={P:18,Q:18,C:6,1:4,2:5,3:5,S:5,O:12};
+function drStart(){for(const p of Object.values(G.P)){p.t=-1}
+ G.dr={rd:1,st:'bid',bids:[],need:TEAMS.map((_,i)=>i),order:REV26.slice(),k:0,log:[],done:[],lose:0}}
+const drPool=()=>Object.values(G.P).filter(p=>p.t<0);
+// 自分の球団は、オフの間だけ70人を超えて獲得できる（開幕までに70人へ減らす）
+const lim=i=>i===G.me&&G.ph!=='season'?100:SLOT;
+function drCan(i,p){const n=roster(i).length,left=Math.max(0,60-n-1);return n<lim(i)&&p.sal<=room(i)-left*900}
+function drScore(i,p,ros,rm,n){// CPUの評価：価値・若さ・守備位置の不足・年俸のわりの良さ
+ const cnt=ros[p.pos]||0,nd=NEED[p.pos],w=war(p)*.62+fut(p)*.5;let s=Math.max(w,-.6+w*.4);
+ const starter={P:7,Q:8,C:2,1:2,2:2,3:2,S:2,O:5}[p.pos];
+ s*=cnt<starter?1.1:cnt<nd?.86:.45;s+=(nd-cnt)/nd*(n>30?1.3:.5);if(p.fr&&ros.fr>=8)s-=2;
+ const per=rm/Math.max(1,68-n);s-=Math.max(0,p.sal-per*3.2)/14000+p.sal/60000;return s}
+function drBest(i,noise=.25){const R=roster(i),c={fr:0};for(const p of R){c[p.pos]=(c[p.pos]||0)+1;c.fr+=p.fr}const rm=room(i),n=R.length,left=Math.max(0,60-n-1);let b=null,bs=-1e9;
+ if(n>=SLOT)return null;for(const p of Object.values(G.P)){if(p.t>=0||p.sal>rm-left*900)continue;const s=drScore(i,p,c,rm,n)+rn()*noise;if(s>bs){bs=s;b=p}}return b}
+function drTake(i,p,how){p.t=i;p.lv=2;G.dr.log.push([G.dr.rd,i,p.i,how||'']);p.mv.push(`2026年オフ ドリームドラフト${G.dr.rd}巡目 ${TEAMS[i].n}`)}
+// 1巡目：全球団同時入札→重複は抽選→外れた球団だけ再入札
+function drBid(pid){const d=G.dr,b={};for(const i of d.need){const p=i===G.me?G.P[pid]:drBid1(i);(b[p.i]??=[]).push(i)}
+ const res=[];const nx=[];for(const[k,ts]of Object.entries(b)){const w=pick(ts);res.push({p:+k,ts,w});drTake(w,G.P[k],ts.length>1?'抽選':'単独');for(const t of ts)if(t!==w)nx.push(t)}
+ d.need=nx.sort((a,b)=>a-b);d.lose++;d.res=res;if(!nx.length){d.rd=2;d.st='pick';d.k=0}return res}
+function drBid1(i){const c=drPool().filter(p=>drCan(i,p)).map(p=>[p,war(p)*.7+fut(p)*.5-p.sal/45000]).sort((a,b)=>b[1]-a[1]).slice(0,9);let x=0;const w=c.map(([p,s],j)=>x+=Math.pow(.74,j));const r=rnd()*x;return c[w.findIndex(v=>v>=r)][0]}
+const drOrder=()=>G.dr.rd%2?G.dr.order.slice().reverse():G.dr.order;
+function drNext(){const d=G.dr;d.k++;if(d.k>=12){d.k=0;d.rd++}if(d.done.length>=12||d.rd>100||!drPool().length){d.st='end'}}
+const drTurn=()=>G.dr.st==='pick'?drOrder()[G.dr.k]:-1;
+function drCpu(){// 自分の番か終了まで進める
+ const d=G.dr,o=[];while(d.st==='pick'){const i=drTurn();if(d.done.includes(i)){drNext();continue}if(i===G.me)break;o.push(drAuto(i));drNext()}return o.filter(Boolean)}
+function drAuto(i){const p=drBest(i);if(!p){G.dr.done.push(i);return null}drTake(i,p);return[G.dr.rd,i,p.i]}
+function drMe(pid){const p=G.P[pid];if(!p||p.t>=0||!drCan(G.me,p))return false;drTake(G.me,p);drNext();return true}
+function drPass(){if(!G.dr.done.includes(G.me))G.dr.done.push(G.me);drNext()}
+function drFinish(){for(const p of drPool()){p.yr=0;p.mv.push('2026年オフ ドラフト指名なし→自由契約');p.sal=Math.min(p.sal,Math.max(600,market(war(p))))}
+ for(const t of G.T)autoDepth(t.i,true);
+ delete G.dr;for(const p of Object.values(G.P))delete p.nego;G.ph='camp';G.stage='camp'}
+// ---- 編成 ----
+const healthy=p=>p.inj<=0;
+function bestNine(list){// 難しい守備位置から順に、交換で改善
+ const slots=['C','S','2','3','O','O','O','1','D'],use=[],used=new Set();
+ for(const s of slots){let b=null,bs=-1e9;for(const p of list){if(used.has(p.i))continue;const v=batScore(p,s)+(p.pos===s?3:0)+(s==='C'?(defAt(p,'C')>20?20:-60):0)-(PV[p.pos]>PV[s]?(PV[p.pos]-PV[s])*.35:0);if(v>bs){bs=v;b=p}}if(b){used.add(b.i);use.push([b,s])}}
+ for(let k=0;k<3;k++){for(let a=0;a<use.length;a++){for(let b=a+1;b<use.length;b++){const[A,B]=[use[a],use[b]];if(batScore(A[0],B[1])+batScore(B[0],A[1])>batScore(...A)+batScore(...B)+1)[A[0],B[0]]=[B[0],A[0]]}
+   for(const p of list){if(!used.has(p.i)&&batScore(p,use[a][1])>batScore(...use[a])+1){used.delete(use[a][0].i);used.add(p.i);use[a][0]=p}}}}
+ return use}
+function orderNine(use){// 打順：出塁→1,2番、総合→3,4番
+ const s=use.map(([p,q])=>{const b=bR(p);return{p,q,o:offRuns(p),ob:(b.bb*1.2+(1-b.k)*b.ba*.75)*100+p.r[3]*.12,pw:p.r[1]}});s.sort((a,b)=>b.o-a.o);const top=s.slice(0,5),r=[];
+ top.sort((a,b)=>b.pw-a.pw);r[3]=top.shift();r[2]=top.sort((a,b)=>b.o-a.o).shift();r[4]=top.sort((a,b)=>b.pw-a.pw).shift();const rest=top.concat(s.slice(5)).sort((a,b)=>b.ob-a.ob);r[0]=rest.shift();r[1]=rest.shift();rest.sort((a,b)=>b.o-a.o);r[5]=rest[0];r[6]=rest[1];r[7]=rest[2];r[8]=rest[3];
+ return r.filter(Boolean).map(x=>[x.p.i,x.q])}
+function autoReg(i){const R=roster(i),ok=R.filter(healthy);R.forEach(p=>p.lv=2);
+ const pit=ok.filter(isP),bat=ok.filter(p=>!isP(p));let fr=0;const add=p=>{if(!p||p.lv===1)return false;if(p.fr){if(fr>=FRMAX)return false;fr++}p.lv=1;return true};
+ const sp=pit.filter(p=>p.pos==='P').sort((a,b)=>war(b)-war(a)),rp=pit.filter(p=>p.pos==='Q').sort((a,b)=>eraOf(a)-eraOf(b));
+ // 外国人枠は価値の高い順に使う
+ const fw=ok.filter(p=>p.fr).sort((a,b)=>war(b)-war(a)).slice(0,FRMAX);const can=p=>!p.fr||fw.includes(p);
+ let n=0;for(const p of sp)if(n<6&&can(p)&&add(p))n++;for(const p of pit.filter(p=>p.lv!==1).sort((a,b)=>b.r[4]-a.r[4]))if(n<6&&can(p)&&add(p))n++;
+ let m=0;for(const p of rp)if(m<8&&can(p)&&add(p))m++;for(const p of sp)if(m<8&&can(p)&&add(p))m++;
+ const B=bat.filter(can),nine=bestNine(B);nine.forEach(([p])=>add(p));
+ B.filter(p=>p.lv!==1&&(p.pos==='C'||p.sec.includes('C'))).sort((a,b)=>batScore(b,'C')-batScore(a,'C')).slice(0,1).forEach(add);
+ for(const q of['S','2','3','O','O','1']){const c=B.filter(p=>p.lv!==1&&defAt(p,q)>30).sort((a,b)=>batScore(b,q)-batScore(a,q))[0];add(c)}
+ for(const p of bat.filter(p=>p.lv!==1&&can(p)).sort((a,b)=>war(b)-war(a))){if(cnt1(i)>=REG)break;add(p)}}
+const reg1=i=>roster(i).filter(p=>p.lv===1),cnt1=i=>reg1(i).length;
+function autoOrder(i){const t=team(i);t.ord=orderNine(bestNine(reg1(i).filter(p=>healthy(p)&&!isP(p))))}
+function autoPit(i){const t=team(i),R=reg1(i).filter(p=>healthy(p)&&isP(p));const s=R.slice().sort((a,b)=>(b.pos==='P')*5+war(b)+b.r[4]*.03-(a.pos==='P')*5-war(a)-a.r[4]*.03);
+ t.rot=s.slice(0,6).map(p=>p.i);const q=R.filter(p=>!t.rot.includes(p.i)).sort((a,b)=>eraOf(a)-eraOf(b));t.cl=q[0]?.i||0;t.su=q.slice(1,3).map(p=>p.i)}
+function autoDepth(i){autoReg(i);autoOrder(i);autoPit(i)}
+// 登録・枠の確認（自分の球団用）
+function regIssues(i){const R=reg1(i),o=[];if(R.length>REG)o.push(`1軍登録が${R.length}人です（上限${REG}人）`);const f=R.filter(p=>p.fr).length;if(f>FRMAX)o.push(`1軍の外国人が${f}人です（上限${FRMAX}人）`);if(R.filter(p=>isP(p)&&healthy(p)).length<9)o.push('1軍で投げられる投手が9人未満です');if(R.filter(p=>!isP(p)&&healthy(p)).length<10)o.push('1軍で出られる野手が10人未満です');if(!R.some(p=>healthy(p)&&(p.pos==='C'||p.sec.includes('C'))))o.push('1軍に出られる捕手がいません');if(roster(i).length>SLOT)o.push(`支配下が${roster(i).length}人です（上限${SLOT}人）`);return o}
+// 試合用の先発9人：設定どおり。出られない人だけ控えと交代
+function gameNine(i){const t=team(i),R=reg1(i).filter(p=>healthy(p)&&!isP(p)),ok=new Set(R.map(p=>p.i)),used=new Set(),sub=[];const o=t.ord.map(([id,q])=>{if(ok.has(id)&&!used.has(id)){used.add(id);return{p:G.P[id],q}}return{p:null,q,x:id}});
+ while(o.length<9){const h=o.map(x=>x.q),f=['C','S','2','3','O','O','O','1','D'].find(q=>h.filter(z=>z===q).length<(q==='O'?3:1));o.push({p:null,q:f||'D'})}
+ for(const s of o)if(!s.p){const c=R.filter(p=>!used.has(p.i)).sort((a,b)=>batScore(b,s.q)-batScore(a,s.q))[0]||roster(i).filter(p=>!isP(p)&&healthy(p)&&!used.has(p.i))[0]||roster(i).filter(p=>!used.has(p.i)&&!isP(p))[0];if(c){used.add(c.i);s.p=c;if(s.x&&G.P[s.x])sub.push([s.x,c.i])}}
+ return{o:o.filter(s=>s.p),bench:R.filter(p=>!used.has(p.i)),sub}}
+// 1軍の人数が足りないときの緊急入れ替え。自分の球団では、足りない分だけ動かす
+function ensure(i){const R=roster(i);const act=()=>R.filter(p=>p.lv===1&&healthy(p));const fix=(f,n)=>{let g=0;while(act().filter(f).length<n&&g++<12){const u=R.filter(p=>p.lv===2&&healthy(p)&&f(p)&&(!p.fr||R.filter(q=>q.lv===1&&q.fr).length<FRMAX)).sort((a,b)=>war(b)-war(a))[0];if(!u)return;const hurt=R.filter(p=>p.lv===1&&!healthy(p)).sort((a,b)=>b.inj-a.inj)[0];if(cnt1(i)>=REG){if(!hurt)return;hurt.lv=2}u.lv=1;if(i===G.me)news(`ケガ人の穴を埋めるため、${u.n}を1軍に上げました`,'inj')}};
+ fix(isP,10);fix(p=>!isP(p),11);fix(p=>p.pos==='C'||p.sec.includes('C'),1)}
+function news(s,k=''){G.news.unshift([G.y,G.day,s,k]);if(G.news.length>120)G.news.length=120}
+// ---- 日程（本物と同じ：3月最終金曜開幕、6月に交流戦18試合、計143試合）----
+function openDate(y){const d=new Date(y,2,31);while(d.getDay()!==5)d.setDate(d.getDate()-1);return d}
+const dateOf=(day=G.day,y=G.y)=>{const d=openDate(y);d.setDate(d.getDate()+day);return d};
+const ds=d=>`${d.getMonth()+1}/${d.getDate()}`;
+function mkSched(){const S={},put=(day,h,a)=>(S[day]??=[]).push([h,a]);const rr=[];const n=[0,1,2,3,4,5];for(let r=0;r<5;r++){const a=[n[0],...n.slice(1).map((_,k)=>n[1+(k+r)%5])];rr.push([[a[0],a[5]],[a[1],a[4]],[a[2],a[3]]])}
+ const D=[];for(let w=0;w<10;w++){D.push(w*7);if(w<9)D.push(w*7+4)}const inter=[67,70,74,77,81,84].map((d,k)=>67+[0,3,7,10,14,17][k]);
+ let c=[];for(let w=13;w<24;w++){c.push(w*7);c.push(w*7+4)}c=c.filter(d=>d!==116);D.push(...c.slice(0,21));
+ const hc=Array(12).fill(0),pc={};const hv=(A,B)=>{const k=A<B?A+'-'+B:B+'-'+A,s=A<B?1:-1;const z=(hc[A]-hc[B])*1+(pc[k]||0)*s*2.5;const o=z>0||(z===0&&rnd()<.5)?[B,A]:[A,B];return o};const cm=(h,a,n)=>{const k=h<a?h+'-'+a:a+'-'+h;hc[h]+=n;pc[k]=(pc[k]||0)+(h<a?n:-n)/3};
+ const perm=[shuf([0,1,2,3,4,5]),shuf([6,7,8,9,10,11])];const seq=[];for(let k=0;k<8;k++)seq.push(...shuf([0,1,2,3,4]).map(r=>[r,k]));
+ seq.forEach(([r,k],ix)=>{for(const g of[0,1])for(const[a,b]of rr[r]){const A=perm[g][a],B=perm[g][b],h=hv(A,B);cm(...h,3);for(let d=0;d<3;d++)put(D[ix]+d,...h)}});
+ inter.forEach((day,k)=>{for(let j=0;j<6;j++){const A=perm[0][j],B=perm[1][(j+k)%6];const h=hv(A,B);cm(...h,3);for(let d=0;d<3;d++)put(day+d,...h)}});
+ const last=D[39]+3;[2,6,9,13,17].forEach((o,r)=>{for(const g of[0,1])for(const[a,b]of rr[r]){const h=hv(perm[g][a],perm[g][b]);cm(...h,1);put(last+o,...h)}});
+ G.sch=S;G.last=last+17;G.ms={inter:67,interEnd:87,star:117,dead:dayOf(7,31),sep:dayOf(9,1)}}
+const dayOf=(m,d,y=G.y)=>Math.round((new Date(y,m-1,d)-openDate(y))/864e5);
+// ---- 試合 ----
+const cdF=p=>p.cd*2.2,CHV=[-9,8,13],KGF=p=>{const k=aOf(p).KG;return k==null?1:k?.6:1.6};
+function game(h,a,o={}){const post=!!o.post,T=[a,h],S=T.map(i=>{ensure(i);const g=gameNine(i);return{i,L:g.o.map(s=>({p:s.p,q:s.q})),bench:g.bench,sub:g.sub,ix:0,r:0,h:0,e:0,inn:[],P:[],bx:new Map(),notes:[]}});
+ const nB=()=>[0,0,0,0,0,0,0,0,0,0];// PA AB H 2B 3B HR R RBI BB SO (+SB)
+ for(const s of S){const sp=o.sp?.[s.i]||nextSP(s.i,post);s.cur={p:sp,bf:0,o:0,h:0,hr:0,bb:0,so:0,r:0,er:0,st:1,ent:0,lead:0};s.P.push(s.cur);s.used=new Set([sp.i]);s.pen=reg1(s.i).filter(p=>isP(p)&&healthy(p)&&p.i!==sp.i&&!team(s.i).rot.slice(0,6).includes(p.i));if(s.pen.length<4)s.pen=reg1(s.i).filter(p=>isP(p)&&healthy(p)&&p.i!==sp.i);
+  s.def=()=>{let d=0;for(const x of s.L)d+=defRuns(x.p,x.q);return d};s.dv=s.def();s.lim=clamp(15.5+sp.r[4]*.145+rn()*1.8,14,33)*(post?.95:1)-(sp.ft>20?3:0);for(const x of s.L)s.bx.set(x.p.i,{q:x.q,s:nB(),sb:0})}
+ for(const s of S)s.bm=s.L.reduce((a,x)=>a+offRuns(x.p),0)/9;const cal=G.cal;let wp=null,lp=null;
+ const bs=(s,p,q)=>{let b=s.bx.get(p.i);if(!b)s.bx.set(p.i,b={q:q||'控',s:nB(),sb:0});return b};
+ function relieve(s,op,inn){const d=s.r-op.r,t=team(s.i);const av=s.pen.filter(p=>!s.used.has(p.i)&&p.ft<(post?75:52));if(!av.length){const any=s.pen.filter(p=>!s.used.has(p.i)).sort((a,b)=>a.ft-b.ft);if(!any.length)return false;enter(s,op,any[0],inn);return true}
+  const cl=av.find(p=>p.i===t.cl),su=av.filter(p=>t.su.includes(p.i));let p;
+  if(inn>=9&&((d>0&&d<=3)||(d===0&&inn>=9))&&cl)p=cl;else if((inn===8||inn===7)&&d>=0&&d<=3&&su.length)p=su.sort((a,b)=>a.ft-b.ft)[0];
+  if(!p){const m=av.filter(p=>p.i!==t.cl&&(!t.su.includes(p.i)||d>=0&&d<=3));const c=m.length?m:av;// 疲れと能力の両方で選び、負担を散らす
+   p=c.sort((x,y)=>{const f=z=>eraOf(z)*(d>=-2&&d<=4?1:-.15)+z.ft*.045+z.s.p[0]*.012;return f(x)-f(y)})[0]}
+  enter(s,op,p,inn);return true}
+ function enter(s,op,p,inn){s.used.add(p.i);const lead=s.r-op.r;s.cur={p,bf:0,o:0,h:0,hr:0,bb:0,so:0,r:0,er:0,st:0,ent:inn,lead};s.P.push(s.cur);s.lim=clamp(3.2+p.r[4]*.12+rn()*.6,4,p.r[4]>45?14:8)}
+ let inn=1,over=false;const maxI=post?15:12;
+ while(!over){for(let half=0;half<2;half++){const s=S[half],op=S[1-half];if(half===1&&inn>=9&&s.r>op.r){over=true;break}
+   let outs=0,base=[null,null,null],run0=s.r;
+   // 投手交代（回の頭）
+   if(op.cur.st){const c=op.cur,d=op.r-s.r;if(inn>1&&(c.bf>=op.lim-3||(inn>=9&&d>0&&d<=3&&c.r>0&&op.lim-c.bf<6)))relieve(op,s,inn)}else if(op.cur.o>=3||(inn>=9&&op.r-s.r>0&&op.r-s.r<=3&&op.cur.p.i!==team(op.i).cl))relieve(op,s,inn);
+   // 守備固め
+   if(inn>=8&&op.r-s.r>0&&op.r-s.r<=4&&op.bench.length>2&&!op.dfx){let w=null,wv=5;for(const x of op.L){if(x.q==='D')continue;for(const b of op.bench){const g=(defAt(b,x.q)-defAt(x.p,x.q))*DW[x.q]*.35-(offRuns(x.p)-offRuns(b))*.02;if(g>wv){wv=g;w=[x,b]}}}if(w){op.notes.push(`守備固め ${w[0].p.n}→${w[1].n}`);op.bench.splice(op.bench.indexOf(w[1]),1);w[0].p=w[1];bs(op,w[1],w[0].q);op.dv=op.def()}op.dfx=1}
+   const score=(r,by)=>{s.r++;bs(s,r.p).s[6]++;if(by)by.s[7]++;r.c.r++;if(r.er)r.c.er++;const d=s.r-op.r;if(d===1){wp=[half,s.cur];lp=[1-half,r.c]}else if(d===0){wp=lp=null}};
+   while(outs<3){let c=op.cur;if((c.bf>=op.lim||(c.st&&c.r>=5&&inn>=3&&c.bf>16)||(c.st&&c.r>=7)||(!c.st&&c.r>=3&&c.bf>5))&&relieve(op,s,inn))c=op.cur;
+    const x=s.L[s.ix%s.L.length];let b=x.p;
+    // 代打
+    if(inn>=7&&s.r<=op.r+0&&s.bench.length>1&&(base.some(Boolean)||inn>=9||outs<2)){const need=x.q==='C'?s.bench.filter(p=>p.pos==='C'||p.sec.includes('C')).length:1;const ph=s.bench.filter(p=>x.q!=='C'||need>0).sort((p,q)=>offRuns(q)-offRuns(p))[0];if(ph&&offRuns(ph)-offRuns(b)>13){s.bench.splice(s.bench.indexOf(ph),1);s.notes.push(`${inn}回 代打 ${b.n}→${ph.n}`);x.p=b=ph;x.ph=1;bs(s,ph,x.q);
+      if(x.q!=='D'&&defAt(ph,x.q)<28){const df=s.bench.filter(p=>defAt(p,x.q)>32).sort((p,q)=>batScore(q,x.q)-batScore(p,x.q))[0];if(df)x.nx=df}}}
+    const A=aOf(b),Z=aOf(c.p),sc=base[1]||base[2],ctA=aOf(op.L.find(z=>z.q==='C')?.p||{});let db=1.2,dp=0;
+    if(sc){if(A.CH!=null)db+=CHV[A.CH];if(Z.PI!=null)dp+=CHV[Z.PI]}if(c.p.th==='L'&&A.VL!=null)db+=CHV[A.VL];if(Z.PL!=null&&(b.bt==='L'||b.bt==='S'&&c.p.th==='R'))dp+=CHV[Z.PL];if(x.ph&&A.PH)db+=5+A.PH*5;
+    if(c.st){if(Z.ST&&inn>=6)dp+=4+Z.ST*4;if(Z.SL===0&&inn===1)dp-=9}if(Z.UT!=null&&c.r>=3)dp+=CHV[Z.UT];if(ctA.CT)dp+=.5+ctA.CT*1.5;
+    const R=bs(s,b),st=R.s,pb=bR(b,cdF(b)+cal[0]+db),fat=c.st?Math.max(0,c.bf/op.lim-.72)*26:Math.max(0,c.p.ft-25)*.12,pp=pR(c.p,cdF(c.p)*.8+cal[1]-fat+dp);
+    const mH=(A.PW?1.04:1)*(Z.OM?.95:1)*(Z.IP===0?1.06:1)*(Z.HK?.98:1),mB=(A.SE?1.02+A.SE*.02:1)*(Z.HK?.97:1)*(Z.FB===0?1.06:1),mK=(A.NB?.96:1)*(A.KS===0?1.04:1)*(Z.NO?1.01+Z.NO*.015:1)*(Z.KO?1.03:1),mA=(A.AV?1.012:1)*(A.IH?1.012:1)*(Z.KR?1-Z.KR*.012:1);
+    const lf=b.bt==='S'?1.02:b.bt===c.p.th?.965:1.03;
+    // 盗塁
+    if(base[0]&&!base[1]&&outs<2&&Math.abs(s.r-op.r)<5){const q=base[0].p,QA=aOf(q),cat=op.L.find(z=>z.q==='C')?.p,try_=(.035+Math.max(0,(q.r[3]-42)/57)**1.35*.36)*(outs===1?1.1:1)*(QA.SB!=null?[.8,1.25,1.5][QA.SB]:1)*(Z.QK!=null?[1.2,.85,.75][Z.QK]:1);if(rnd()<try_){const ok=.72+(q.r[3]-75)*.004-((cat?cat.r[4]:50)-58)*.006+(QA.SB!=null?[-.1,.05,.09][QA.SB]:0)-(Z.QK!=null?[-.06,.05,.09][Z.QK]:0);const z=bs(s,q);if(rnd()<ok){z.sb++;q.s.b[11]+=post?0:1;base[1]=base[0];base[0]=null}else{if(!post)q.s.b[12]++;base[0]=null;outs++;c.o++;if(outs>=3)break}}}
+    c.bf++;st[0]++;s.ix++;
+    // 送りバント
+    if(outs===0&&base[0]&&!base[2]&&inn>=(s.r===op.r?5:7)&&Math.abs(s.r-op.r)<=1&&offRuns(b)<s.bm&&rnd()<.55||outs===0&&base[0]&&!base[1]&&!base[2]&&s.r-op.r<=2&&s.r>=op.r-2&&offRuns(b)<s.bm-3&&rnd()<.5){if(!post)b.s.b[13]++;if(rnd()<(A.BT?.84+A.BT*.05:.77)){outs++;c.o++;base=[null,base[0],base[1]]}else{outs++;c.o++;base[0]={p:b,c,er:1}}continue}
+    let u=rnd();const bb=pb.bb*pp.bb/L.bb*mB,k=pb.k*pp.k/L.k/ (lf>1?1.01:.99)*mK,hr=pb.hr*pp.hr/L.hr*lf*mH;
+    if(u<bb){st[8]++;c.bb++;const n={p:b,c,er:1};if(base[0]){if(base[1]){if(base[2])score(base[2],R);base[2]=base[1]}base[1]=base[0]}base[0]=n;continue}
+    u-=bb;st[1]++;
+    if(u<k){st[9]++;c.so++;c.o++;outs++;continue}u-=k;
+    if(u<hr){st[2]++;st[5]++;s.h++;c.h++;c.hr++;for(const r of[2,1,0])if(base[r])score(base[r],R);score({p:b,c,er:1},R);base=[null,null,null];if(half&&inn>=9&&s.r>op.r)break;continue}
+    const ba=clamp(pb.ba*pp.ba/L.ba*lf*mA*(1-op.dv*.0011),.12,.5);
+    if(rnd()<ba){st[2]++;s.h++;c.h++;const n={p:b,c,er:1};const e=rnd(),tp=.006+Math.max(0,b.r[3]-45)*.0006;
+     if(e<tp){st[4]++;for(const r of[2,1,0])if(base[r])score(base[r],R);base=[null,null,n]}
+     else if(e<tp+b.gp/100){st[3]++;if(base[2])score(base[2],R);if(base[1])score(base[1],R);let t3=null;if(base[0]){if(rnd()<.36+base[0].p.r[3]*.003+outs*.08)score(base[0],R);else t3=base[0]}base=[null,n,t3]}
+     else{let t2=null,t3=null;const lb=op.L.some(z=>z.q==='O'&&aOf(z.p).LB)?-.05:.01,rz=y=>aOf(y.p).RU?.03+aOf(y.p).RU*.04:-.01;if(base[2])score(base[2],R);if(base[1]){if(rnd()<lb+rz(base[1])+.30+base[1].p.r[3]*.003+outs*.1)score(base[1],R);else t3=base[1]}if(base[0]){if(!t3&&rnd()<lb+rz(base[0])+.12+base[0].p.r[3]*.003)t3=base[0];else t2=base[0]}base=[n,t2,t3]}
+     if(half&&inn>=9&&s.r>op.r)break;continue}
+    if(rnd()<.017-op.dv*.00012){op.e++;const n={p:b,c,er:0};if(base[2]){score({...base[2],er:0},null);base[2]=null}if(base[1]){base[2]={...base[1],er:0};base[1]=null}if(base[0]){base[1]=base[0]}base[0]=n;if(half&&inn>=9&&s.r>op.r)break;continue}
+    outs++;c.o++;
+    if(outs<3){if(base[0]&&rnd()<(.2-b.r[3]*.0009)*(A.GD===0?1.3:.97)){outs++;c.o++;if(outs<3&&base[2]){score(base[2],null);base[2]=null}base[0]=null;if(base[1]&&!base[2]){base[2]=base[1];base[1]=null}}
+     else if(base[2]&&rnd()<.42){score(base[2],R);st[1]--;base[2]=null;if(half&&inn>=9&&s.r>op.r)break}else if(base[1]&&!base[2]&&rnd()<.3){base[2]=base[1];base[1]=null}}
+   }
+   s.inn.push(s.r-run0);for(const x of s.L)if(x.nx){s.notes.push(`守備 ${x.p.n}→${x.nx.n}`);s.bench.splice(s.bench.indexOf(x.nx),1);x.p=x.nx;delete x.nx;bs(s,x.p,x.q)}s.dv=s.def();
+   if(half&&inn>=9&&s.r>op.r)over=true}
+  if(!over&&inn>=9&&S[0].r!==S[1].r)over=true;if(!over&&inn>=maxI&&!(post&&o.nodraw))over=true;if(inn>=25)over=true;inn++}
+ // 勝敗・セーブ・ホールド
+ const w=S[0].r>S[1].r?0:S[1].r>S[0].r?1:-1;const dec={};
+ if(w>=0){let wc=wp?wp[1]:S[w].P[0];if(wc.st&&wc.o<15)wc=S[w].P.slice(1).sort((a,b)=>(b.o-b.er*2)-(a.o-a.er*2))[0]||wc;dec[wc.p.i]='勝';const lc=lp?lp[1]:S[1-w].P[0];dec[lc.p.i]='敗';
+  const f=S[w].cur;if(f!==wc&&!f.st&&((f.lead>0&&f.lead<=3&&f.o>=3)||f.o>=9))dec[f.p.i]='S';for(const c of S[w].P)if(!c.st&&c!==f&&c!==wc&&c.lead>=0&&c.lead<=3&&c.o>=2&&c.er<=Math.max(0,c.lead))dec[c.p.i]??='H'}
+ const inj=[];
+ for(const s of S){const t=team(s.i),win=w<0?0:S[w]===s?1:-1,care=t.co.care?.s||1;
+  for(const[id,b]of s.bx){const p=G.P[id],z=b.s;if(!post){const q=p.s.b;q[0]++;for(let k=0;k<10;k++)q[k+1]+=z[k];p.lg.push([z[1],z[2],z[5],z[7]]);if(p.lg.length>10)p.lg.shift()}
+   if(rnd()<.00155*(1.35-care*.12)*(p.age>33?1.35:1)*KGF(p)){p.inj=injLen();inj.push([p.i,p.inj]);}}
+  for(const c of s.P){const p=c.p;if(!post){const q=p.s.p;q[0]++;q[1]+=c.st;q[2]+=dec[p.i]==='勝'?1:0;q[3]+=dec[p.i]==='敗'?1:0;q[4]+=dec[p.i]==='S'?1:0;q[5]+=dec[p.i]==='H'?1:0;[c.o,c.h,c.hr,c.bb,c.so,c.er,c.bf].forEach((v,k)=>q[6+k]+=v);p.lg.push([c.o,c.er,c.so]);if(p.lg.length>5)p.lg.shift()}
+   p.ft=Math.min(100,p.ft+(c.st?100:16+c.bf*3.2));if(rnd()<(c.st?.0065:.0022)*(1.35-care*.12)*(p.age>33?1.3:1)*KGF(p)){p.inj=injLen()*1.3|0;inj.push([p.i,p.inj])}}
+  if(!post){win>0?t.w++:win<0?t.l++:t.d++;t.rf+=s.r;t.ra+=S[1-S.indexOf(s)].r;t.form.push(win);if(t.form.length>10)t.form.shift();const op=S[1-S.indexOf(s)].i;if(TEAMS[op].lg!==TEAMS[s.i].lg){win>0?t.iw++:win<0?t.il++:0}else{const v=(t.vs??={});(v[op]??=[0,0,0])[win>0?0:win<0?1:2]++}}}
+ for(const[id,d]of inj){const p=G.P[id];p.lastInj=d;if(p.t===G.me)news(`${p.n}がケガで離脱（約${d>=14?Math.round(d/7)+'週間':d+'日'}）`,'inj');else if(war(p)>4)news(`${TEAMS[p.t].n}の${p.n}がケガで離脱（約${Math.max(1,Math.round(d/7))}週間）`,'')}
+ return{h,a,r:[S[0].r,S[1].r],w,inj,post,box:S.map(s=>({i:s.i,inn:s.inn,r:s.r,h:s.h,e:s.e,sub:s.sub,notes:s.notes,L:[...s.bx].map(([id,b])=>[id,b.q,b.s,b.sb]),P:s.P.map(c=>[c.p.i,c.o,c.h,c.hr,c.bb,c.so,c.er,dec[c.p.i]||'',c.bf])}))}}
+const injLen=()=>{const u=rnd();return u<.5?7+ri(12):u<.85?20+ri(40):60+ri(110)};
+function nextSP(i,post){const t=team(i),ok=id=>{const p=G.P[id];return p&&p.t===i&&p.lv===1&&healthy(p)};const R=t.rot.filter(ok);
+ const c=R.map(id=>G.P[id]).filter(p=>p.ft<=(post?32:24));
+ if(c.length){// 順番どおり。直近に投げた人は飛ばす
+  for(let k=0;k<6;k++){const id=t.rot[(t.ri+k)%Math.max(1,t.rot.length)],p=G.P[id];if(p&&c.includes(p))return p}}
+ const pl=reg1(i).filter(p=>isP(p)&&healthy(p)&&p.i!==t.cl).sort((a,b)=>(b.r[4]*.6-b.ft*1.2-eraOf(b)*6)-(a.r[4]*.6-a.ft*1.2-eraOf(a)*6));return pl[0]||roster(i).filter(isP).sort((a,b)=>a.ft-b.ft)[0]}
+function advRot(i,sp){const t=team(i),k=t.rot.indexOf(sp.i);if(k>=0)t.ri=(k+1)%t.rot.length}
+function dayRest(){for(const p of Object.values(G.P)){if(p.ft>0)p.ft=Math.max(0,p.ft-(p.ft>60||p.lsp?13:15)-(aOf(p).KT?3:0));if(p.inj>0&&--p.inj===0&&p.t===G.me){news(`${p.n}がケガから復帰しました`,'heal')}}}
+// ---- 2軍（成績だけ）----
+function farmDay(){for(const p of Object.values(G.P)){if(p.t<0||p.lv!==2||p.inj>0)continue;if(isP(p)){const sp=p.pos==='P';if(rnd()<(sp?.13:.27)){const n=sp?21:5,r=pR(p,6),q=p.f.p;let o=0,h=0,hr=0,bb=0,so=0;for(let k=0;k<n;k++){const u=rnd();if(u<r.bb*.85)bb++;else if(u<r.bb*.85+r.k*1.05){so++;o++}else if(u<r.bb*.85+r.k*1.05+r.hr*.65)hr++,h++;else if(rnd()<r.ba*1.02)h++;else o++}
+    const er=Math.max(0,Math.round((h-hr)*.3+hr*1.4+bb*.25-.3+rn()*.7));q[0]++;q[1]+=sp?1:0;[o,h,hr,bb,so,er,n].forEach((v,k)=>q[6+k]+=v)}}
+   else if(rnd()<.62){const b=bR(p,12),q=p.f.b;q[0]++;for(let k=0;k<3+ri(2);k++){q[1]++;const u=rnd();if(u<b.bb*1.2){q[9]++;continue}q[2]++;if(u<b.bb*1.2+b.k*.8){q[10]++;continue}if(u<b.bb*1.2+b.k*.8+b.hr*1.05){q[3]++;q[6]++;q[8]+=1+ri(3);continue}if(rnd()<b.ba){q[3]++;if(rnd()<p.gp/100)q[4]++;if(rnd()<.2)q[8]++}}}}}
+// ---- 成長（毎月。1年で6回）----
+function ageCurve(p){const a=p.age-(p.ty||0)*1.6;const pit=isP(p);return a<=19?4.2:a<=21?3.5:a<=23?2.4:a<=25?1.2:a<=27?.3:a<=29?-.4:a<=31?-1.2:a<=33?-2.2:a<=35?-3.3:a<=37?-4.6:-6.2}
+const GB=[-2.6,-3.4];// 打者と投手の伸びの差をならす定数
+function grow(p,m=1/6){const t=p.t>=0?team(p.t):null,co=t?t.co:{},pit=isP(p);const sk=pit?co.pit?.s||1:co.bat?.s||1,df=co.def?.s||1,fm=co.farm?.s||1,cr=co.care?.s||1;
+ let g=ageCurve(p)+(p.pt||0)*(p.age<=27?1.5:.6)+(pit?GB[1]:GB[0]);if(p.age<=23)g+=(fm-2.5)*.55;const use=p.lv===1?.35:p.age<=23?.25:-.1;g+=use;if(g<0)g*=1.18-cr*.07;
+ const n=p.r.length,d=[];for(let k=0;k<n;k++){let x=g;if(pit)x+=(sk-2.5)*.45;else if(k<3)x+=(sk-2.5)*.45;else x+=(df-2.5)*.5;
+  if(!pit&&k===3)x=x*.6-Math.max(0,p.age-26)*.32;if(!pit&&k===4)x=x*.45-Math.max(0,p.age-31)*.2;if(pit&&k===4)x=x*.5;
+  if(p.tr){const hit=(pit?p.tr-1===k:[0,1,2,3,5][p.tr-1]===k||(p.tr===5&&k===4));x+=hit?3:-.55}
+  if(x>0)x*=clamp((91-p.r[k])/37,0,1.1);if(p.r[k]>78)x-=Math.min(3.5,(p.r[k]-78)*.2);const v=x*m+rn()*(.8)*Math.sqrt(m);p.r[k]=clamp(Math.round((p.r[k]+v)*10)/10,1,130);d.push(v)}
+ if(!pit)p.k=clamp(Math.round((p.k-(g>0?g*.12:g*.06)*m)*10)/10,5,42);return d}
+function monthly(){const before={};for(const p of Object.values(G.P))if(p.t===G.me)before[p.i]=ovr(p);const up=[];for(const p of Object.values(G.P)){grow(p);abMonth(p);p.cd=clamp(Math.round(p.cd*.4+rn()*1.1),-2,2);if(p.br&&p.br.length<7&&p.t>=0&&rnd()<(p.tr===4?.035:.004)){const c=pick(Object.keys(BR).filter(x=>!p.br.includes(x)&&!('FP'.includes(x)&&/[FP]/.test(p.br))));p.br+=c;if(p.bv)p.bv+='1';p.r[3]=clamp(p.r[3]+1.5,1,130);if(p.t===G.me)news(`${p.n}が新しい変化球「${BR[c]}」を習得`,'up')}}
+ for(const p of roster(G.me)){const d=ovr(p)-before[p.i];if(d>=2)up.push([p,d])}up.sort((a,b)=>b[1]-a[1]);if(up.length)news('成長：'+up.slice(0,5).map(([p,d])=>`${p.n}（総合+${d}）`).join('、'),'up')}
+// ---- 1日進める ----
+function startSeason(){G.ph='season';G.day=0;delete G.stage;for(const t of G.T){t.w=t.l=t.d=t.rf=t.ra=t.iw=t.il=0;t.form=[];t.vs={};t.ri=0;if(t.i!==G.me)autoDepth(t.i);else if(!t.ord.length||regIssues(t.i).length)autoDepth(t.i)}
+ for(const p of Object.values(G.P)){p.s=blankS();p.f=blankS();p.lg=[];p.ft=0;p.d1=0;p.cd=clamp(Math.round(rn()),-2,2)}mkSched();G.cs=null;G.aw=null;news(`${G.y}年シーズンが開幕！`,'big')}
+function stepDay(){const gs=G.sch[G.day]||[],out=[];let mine=null;
+ for(const[h,a]of gs){const sp={[h]:nextSP(h),[a]:nextSP(a)};const g=game(h,a,{sp});advRot(h,sp[h]);advRot(a,sp[a]);if(h===G.me||a===G.me)mine=g;out.push([h,a,g.r[1],g.r[0]])}
+ if(gs.length){farmDay();for(const p of Object.values(G.P))if(p.t>=0&&p.lv===1)p.d1++}dayRest();
+ if(G.day%7===3)for(const p of Object.values(G.P))if(rnd()<.45)p.cd=clamp(p.cd+(rnd()<.5-p.cd*.13?1:-1),-2,2);
+ if(G.day%7===0)for(const t of G.T)if(t.i!==G.me||G.opt.autoReg)autoDepth(t.i);
+ const d=dateOf();if(d.getDate()===1&&d.getMonth()>3&&d.getMonth()<10)monthly();
+ if(G.day<G.ms.dead&&G.day>20&&G.day%14===5)cpuMid();
+ dayMoney(gs);if(G.day%7===2&&G.day>14&&G.day<=G.ms.dead)cpuTrades(G.day>G.ms.dead-35?2:1,rnd()<.45?1:0);G.ofr=(G.ofr||[]).filter(ofrOK);G.ld=out;G.lastDay=G.day;G.day++;
+ if(G.day===G.ms.dead-6)news('トレードと新外国人獲得の期限（7/31）が近づいています','big');
+ if(G.day>G.last){endRegular()}return{mine,out}}
+const nextGame=()=>{if(G.ph!=='season')return null;for(let d=G.day;d<=G.last;d++){const g=(G.sch[d]||[]).find(g=>g[0]===G.me||g[1]===G.me);if(g)return{d,h:g[0],a:g[1],op:g[0]===G.me?g[1]:g[0]}}return null};
+function table(lg){return G.T.filter(t=>TEAMS[t.i].lg===lg).sort((a,b)=>pct(b)-pct(a)||b.w-a.w||(b.rf-b.ra)-(a.rf-a.ra))}
+const pct=t=>t.w+t.l?t.w/(t.w+t.l):0;
+const gb=(a,b)=>((a.w-b.w)+(b.l-a.l))/2;
+// ---- 成績 ----
+const bs=q=>{const s=q,tb=s[3]+s[4]+2*s[5]+3*s[6];const avg=s[2]?s[3]/s[2]:0,obp=(s[2]+s[9])?(s[3]+s[9])/(s[2]+s[9]):0,slg=s[2]?tb/s[2]:0;return{avg,obp,slg,ops:obp+slg}};
+const ps=s=>({era:s[6]?s[11]*27/s[6]:0,ip:s[6]/3,whip:s[6]?(s[7]+s[9])*3/s[6]:0});
+function seasonWar(p){const g=isP(p);if(g){const s=p.s.p;if(!s[6])return 0;const e=ps(s).era;const lev=p.pos==='Q'?1.45:1;return PW(p,((p.pos==='Q'?4.05:4.5)-(e*.6+eraOf(p)*.4))*s[6]/3/9/8.6*lev)}
+ const s=p.s.b;if(!s[1])return 0;const r=s[3]-s[4]-s[5]-s[6],o=r*.45+s[4]*.77+s[5]*1.05+s[6]*1.4+s[9]*.31-(s[2]-s[3])*.255+s[11]*.18-s[12]*.4;return(o+(defRuns(p,p.pos)+PV[p.pos]+17)*s[1]/600)/9.2}
+function leaders(lg){const A=Object.values(G.P).filter(p=>p.t>=0&&TEAMS[p.t].lg===lg);const g=Math.max(1,...G.T.map(t=>t.w+t.l+t.d));const B=A.filter(p=>p.s.b[1]>=g*3.1),Pt=A.filter(p=>p.s.p[6]>=g*3);const top=(a,f,asc)=>a.slice().sort((x,y)=>asc?f(x)-f(y):f(y)-f(x)).slice(0,5).map(p=>[p.i,f(p)]);
+ return{打率:top(B,p=>bs(p.s.b).avg),本塁打:top(A,p=>p.s.b[6]),打点:top(A,p=>p.s.b[8]),盗塁:top(A,p=>p.s.b[11]),安打:top(A,p=>p.s.b[3]),防御率:top(Pt,p=>ps(p.s.p).era,1),勝利:top(A,p=>p.s.p[2]),奪三振:top(A,p=>p.s.p[10]),セーブ:top(A,p=>p.s.p[4]),ホールド:top(A,p=>p.s.p[5])}}
+function awards(){const o=[];for(const lg of[0,1]){const l=leaders(lg),A=Object.values(G.P).filter(p=>p.t>=0&&TEAMS[p.t].lg===lg);const rk={};table(lg).forEach((t,k)=>rk[t.i]=k);const mvp=A.map(p=>[p,seasonWar(p)*(isP(p)?.7:1)+(rk[p.t]===0?1.3:rk[p.t]<3?.4:0)]).sort((a,b)=>b[1]-a[1])[0][0];const rk_=A.filter(p=>p.rk&&(p.s.b[1]>100||p.s.p[6]>90)).sort((a,b)=>seasonWar(b)-seasonWar(a))[0];
+  const w={MVP:mvp.i,新人王:rk_?rk_.i:0};for(const k of['打率','本塁打','打点','盗塁','防御率','勝利','奪三振','セーブ'])w[k]=l[k][0]?.[0]||0;const nine=[];const S=A.slice().sort((a,b)=>seasonWar(b)-seasonWar(a));for(const q of['P','C','1','2','3','S','O','O','O']){const p=S.find(p=>p.pos===q&&!nine.includes(p.i));if(p)nine.push(p.i)}w.nine=nine;o.push(w);
+  const nm={MVP:'MVP',新人王:'新人王',打率:'首位打者',本塁打:'本塁打王',打点:'打点王',盗塁:'盗塁王',防御率:'最優秀防御率',勝利:'最多勝',奪三振:'最多奪三振',セーブ:'最多セーブ'};for(const k in nm)if(w[k])(G.P[w[k]].aw??=[]).push(`${G.y} ${nm[k]}`);nine.forEach(i=>(G.P[i].aw??=[]).push(`${G.y} ベストナイン`))}return o}
+// ---- シーズン終了〜ポストシーズン ----
+function endRegular(){monthly();G.aw=awards();G.rank=[0,1].map(l=>table(l).map(t=>t.i));
+ // 年度別成績として残す
+ for(const p of Object.values(G.P)){p.wr=Math.round(seasonWar(p)*10)/10;if(p.t<0)continue;const u=isP(p)?p.s.p:p.s.b;if(u[0])p.h.push([G.y,p.t,...u]);if(p.d1>=100)p.sv++;delete p.rk}
+ G.fin=G.T.map(t=>({w:t.w,l:t.l,d:t.d,rf:t.rf,ra:t.ra}));G.ph='post';G.stage='cs1';const r=G.rank;
+ G.cs={s:[0,1].flatMap(l=>[{k:'cs1',lg:l,a:r[l][1],b:r[l][2],w:[0,0],n:2,g:[]}]).concat([0,1].map(l=>({k:'cs2',lg:l,a:r[l][0],b:-1,w:[1,0],n:4,g:[]})),[{k:'js',a:-1,b:-1,w:[0,0],n:4,g:[]}])};
+ for(const p of Object.values(G.P))p.ft=0;for(const t of G.T)if(t.i!==G.me)autoDepth(t.i);
+ const me=[...r[0],...r[1]].indexOf(G.me)%6;news(`${G.y}年 レギュラーシーズン終了。${TEAMS[G.me].n}は${me+1}位`,'big');for(const l of[0,1])news(`${TEAMS[r[l][0]].n}がリーグ優勝！`,'big')}
+function psStep(){// 1試合ずつ。引き分けは上位有利
+ const c=G.cs.s.filter(x=>x.k===G.stage&&!x.win&&x.win!==0),out=[];for(const x of c){const n=x.g.length;const home=x.k==='js'?([0,1,5,6].includes(n)?x.a:x.b):x.a,vis=home===x.a?x.b:x.a;const sp={[home]:nextSP(home,1),[vis]:nextSP(vis,1)};const g=game(home,vis,{post:1,sp,nodraw:x.k==='js'});advRot(home,sp[home]);advRot(vis,sp[vis]);
+  const wn=g.w<0?-1:g.w===1?home:vis;if(wn===x.a)x.w[0]++;else if(wn===x.b)x.w[1]++;x.g.push([home,vis,g.r[1],g.r[0]]);out.push(g);
+  const mx={cs1:3,cs2:6,js:9}[x.k];if(x.w[0]>=x.n)x.win=x.a;else if(x.w[1]>=x.n)x.win=x.b;else if(x.g.length>=mx)x.win=x.w[0]>=x.w[1]?x.a:x.b}
+ dayRest();if(G.cs.s.filter(x=>x.k===G.stage).every(x=>x.win>=0)){for(const p of Object.values(G.P))p.ft=Math.max(0,p.ft-60);
+  if(G.stage==='cs1'){for(const l of[0,1])G.cs.s.find(x=>x.k==='cs2'&&x.lg===l).b=G.cs.s.find(x=>x.k==='cs1'&&x.lg===l).win;G.stage='cs2'}
+  else if(G.stage==='cs2'){const j=G.cs.s.find(x=>x.k==='js');const w=[0,1].map(l=>G.cs.s.find(x=>x.k==='cs2'&&x.lg===l).win);[j.a,j.b]=G.y%2?w:[w[1],w[0]];w.forEach(i=>news(`${TEAMS[i].n}がCSを制して日本シリーズへ`,'big'));G.stage='draft0'}
+  else if(G.stage==='js'){const j=G.cs.s.find(x=>x.k==='js');G.champ=j.win;news(`${TEAMS[j.win].n}が日本一！（${j.w.join('勝')}勝）`,'big');G.stage='js_end'}}return out}
+// ---- 新人ドラフト ----
+function mkRookies(){const o=[];const add=(q,cat,tier)=>{const age=cat==='高校'?18:cat==='大学'?22:cat==='社会人'?21+ri(5):20+ri(4),pit=q==='P'||q==='Q';const base=[44,37,30,22][tier]+(cat==='高校'?-9:cat==='社会人'?2:0)-(cat==='独立'?3:0);const r=pit?[0,0,0,0].map((_,k)=>clamp(Math.round(base+[4,2,8,2][k]+rn()*8),3,85)):[0,0,0,0,0,0].map((_,k)=>clamp(Math.round(base+[-4,-4,6,12,14,10][k]+rn()*(k===1?15:9)+({C:[-3,-3,0,-14,6,4],1:[2,12,3,-14,-8,-6],2:[2,-12,0,8,-2,4],3:[0,4,0,-4,6,2],S:[-2,-12,-2,10,8,8],O:[2,2,0,10,3,2]}[q]||[])[k]),2,88));
+   if(pit)r.push(clamp(Math.round((q==='P'?62:24)+rn()*7),14,88));
+   const p={n:jname(),age,bt:rnd()<.42?'L':rnd()<.04?'S':'R',th:pit?(rnd()<.3?'L':'R'):(q==='1'||q==='O')&&rnd()<.25?'L':'R',pos:q,sec:!pit&&rnd()<.35?({C:'1',1:'O',2:'S',3:'1',S:'2',O:'1'}[q]):'',r,k:clamp(Math.round(22-(r[0]||40)*.05+rn()*3),9,34),gp:22+ri(5),cat,pt:[1.2,.6,.1,-.2][tier]+rn()*1.25+(cat==='高校'?.75:0),ty:cat==='高校'?(rnd()<.25?1:0):rnd()<.25?-1:0};
+   p.id=o.length;if(pit)mkPit(p,ri(1e6));mkAb(p,'',ri(1e6));o.push(p)};const Q=['P','P','P','P','Q','Q','C','1','2','3','S','S','O','O','O'];
+ for(let k=0;k<118;k++){const tier=k<9?0:k<30?1:k<68?2:3;add(pick(Q),pick(['高校','高校','大学','大学','大学','社会人','社会人','独立']),tier)}
+ // 評価：スカウトの見立て（将来性は少しぼかす）
+ for(const p of o){p.sc=clamp(Math.round(ovr0(p)+(p.age<=19?13:p.age<=22?7:3)+(p.pt+rn()*.7)*5),5,95);p.up=p.pt+rn()*.8>1.3?'◎':p.pt+rn()*.8>.4?'○':'△'}return o.sort((a,b)=>b.sc-a.sc).map((p,k)=>(p.id=k,p))}
+const ovr0=p=>ovr({...p});
+function rdStart(){const r=G.rank,ord=[];for(let k=5;k>=0;k--){const l=G.y%2;ord.push(r[l][k],r[1-l][k])}G.rd={c:mkRookies(),rd:1,st:'bid',need:TEAMS.map((_,i)=>i),order:ord,k:0,log:[],done:[],t:{}}}
+function rdScore(i,p){const c=roster(i).filter(x=>x.pos===p.pos&&x.age<=27).length;return p.sc+rn()*4+(NEED[p.pos]*.5-c)*1.1}
+const rdBest=i=>G.rd.c.filter(p=>p.tk==null).map(p=>[p,rdScore(i,p)]).sort((a,b)=>b[1]-a[1])[0]?.[0];
+const BON=[[16000,1600],[8000,1200],[6000,1000],[5000,800],[4000,700],[3000,650],[2500,600],[2000,600],[1500,600],[1500,600]];
+function rdTake(i,p){p.tk=i;p.rdn=G.rd.rd;G.rd.log.push([G.rd.rd,i,p.id])}
+function rdBid(id){const d=G.rd,b={};for(const i of d.need){const p=i===G.me?d.c[id]:pick(d.c.filter(p=>p.tk==null).map(p=>[p,rdScore(i,p)]).sort((a,b)=>b[1]-a[1]).slice(0,4).flatMap(([p],k)=>Array([5,3,2,1][k]).fill(p)));(b[p.id]??=[]).push(i)}
+ const res=[],nx=[];for(const[k,ts]of Object.entries(b)){const w=pick(ts);res.push({p:+k,ts,w});rdTake(w,d.c[k]);nx.push(...ts.filter(t=>t!==w))}d.need=nx;d.res=res;if(!nx.length){d.rd=2;d.st='pick';d.k=0}return res}
+const rdOrd=()=>G.rd.rd%2?G.rd.order.slice().reverse():G.rd.order;
+function rdNext(){const d=G.rd;d.k++;if(d.k>=12){d.k=0;d.rd++}if(d.done.length>=12||d.rd>10||d.c.every(p=>p.tk!=null))d.st='end'}
+function rdCpu(all){const d=G.rd,o=[];while(d.st==='pick'){const i=rdOrd()[d.k];if(d.done.includes(i)){rdNext();continue}if(i===G.me&&!all)break;const n=d.log.filter(x=>x[1]===i).length;if(n>=(i===G.me?6:5+hash(i,G.y)*3|0)){d.done.push(i);rdNext();continue}const p=rdBest(i);if(!p){d.st='end';break}rdTake(i,p);o.push(d.log.at(-1));rdNext()}return o}
+function rdMe(id){const p=G.rd.c[id];if(p.tk!=null)return false;rdTake(G.me,p);rdNext();return true}
+const rdPass=()=>{G.rd.done.push(G.me);rdNext()};
+function rdFinish(){for(const c of G.rd.c)if(c.tk!=null){const[b,s]=BON[Math.min(9,c.rdn-1)];const{id,sc,up,tk,rdn,cat,...o}=c;const p=mkP({...o,t:c.tk,sal:s,yr:1,rk:1,nw:1});p.mv=[`${G.y}年ドラフト${rdn}位（${cat}） ${TEAMS[tk].n}`];p.bon=b}
+ G.rdl=G.rd.log.map(([r,i,id])=>[r,i,G.rd.c[id].n,G.rd.c[id].pos]);delete G.rd;G.stage='js';for(const t of G.T)if(t.i!==G.me)autoDepth(t.i)}
+// ---- オフ：引退・戦力外 ----
+const lowLim=s=>s>10000?.6:.75;
+function yearEnd(){// 年度替わり：引退者を決め、翌年の予算を出す
+ G.ret=[];for(const p of Object.values(G.P)){p.nw?delete p.nw:p.age++;p.yr=Math.max(0,p.yr-1);const w=Math.max(war(p),p.wr||0);let q=p.age>=43?.8:p.age>=40?.45:p.age>=38?.25:p.age>=36?.12:p.age>=34?.05:0;if(w>1.5)q*=.12;else if(w<0)q*=1.9;if(p.t<0)q+=p.age>=30?.5:p.age>=26?.3:.12;if(p.age>=45)q=1;if(rnd()<q){if(p.t>=0)G.ret.push([p.t,p.n,p.age,p.h.length,isP(p),careerLine(p)]);if(w>5||p.h.length>=6)(G.hof??=[]).push([G.y,p.n,careerLine(p)]);delete G.P[p.i]}}
+ G.T.forEach(t=>{const l=TEAMS[t.i].lg,k=G.rank[l].indexOf(t.i),f=[1.07,1.04,1.02,.99,.97,.95][k]*(G.champ===t.i?1.05:1);const left=Math.max(0,room(t.i)),b0=t.bud-(t.carry||0);t.pb=t.bud;t.bud=Math.round((t.base+(b0-t.base)*.6)*f/100)*100;t.carry=Math.round(Math.min(left*.4,t.base*.1)/100)*100;t.bud+=t.carry;t.spent=0;if(t.i===G.me){t.added=0;t.bud=Math.round(t.bud*(1+(G.trust-50)/600)/100)*100}t.fans=clamp(t.fans+[6,3,1,-1,-3,-5][k]+(G.champ===t.i?5:0),5,99)});
+ for(const p of Object.values(G.P))if(p.bon){team(p.t).spent+=p.bon;if(p.t===G.me)money('bon',-p.bon);delete p.bon}
+ G.hist.push({y:G.y,rank:G.rank,fin:G.fin,champ:G.champ,aw:G.aw.map(a=>Object.fromEntries(Object.entries(a).filter(([k])=>k!=='nine').map(([k,v])=>[k,G.P[v]?[G.P[v].n,G.P[v].t]:null]))),me:G.me});
+ for(const t of G.T)for(const k in t.co)if(t.co[k]&&--t.co[k].yr<0)t.co[k]=t.i===G.me?{...t.co[k],yr:0,ex:1}:mkCoach(k,clamp(Math.round(t.co[k].s+rn()*.8),1,5));
+ G.cands=mkCands();G.stage='cut';G.y0=G.y;G.y++;G.goal=mkGoal();comeBack()}
+function careerLine(p){if(!p.h.length)return'';const n=p.h[0].length-2,s=Array(n).fill(0);for(const h of p.h)for(let k=0;k<n;k++)s[k]+=h[k+2];return isP(p)?`${s[0]}登板 ${s[2]}勝${s[3]}敗${s[4]}S 防${ps(s).era.toFixed(2)}`:`${s[0]}試合 打率${avg3(bs(s).avg)} ${s[6]}本 ${s[8]}打点`}
+const avg3=x=>x.toFixed(3).replace(/^0/,'');
+const cutScore=p=>Math.max(war(p),fut(p)*.9)+(p.age<=22?1:0)-Math.max(0,p.sal-market(war(p)))/9000;
+function release(p,why){const i=p.t;p.t=-1;p.lv=2;p.yr=0;p.ex=i;p.mv.push(`${G.y0||G.y}年オフ ${why||'戦力外'}`);cleanOrd(i,p.i)}
+const cleanOrd=(i,id)=>{const t=team(i);t.ord=t.ord.filter(x=>x[0]!==id);t.rot=t.rot.filter(x=>x!==id);t.su=t.su.filter(x=>x!==id);if(t.cl===id)t.cl=0};
+function cpuCut(i,to=64){const R=roster(i).filter(p=>!(p.age<=21&&p.h.length<2)&&!p.rk).sort((a,b)=>cutScore(a)-cutScore(b));let n=roster(i).length,o=[];for(const p of R){const over=n>to,bad=cutScore(p)<-.9&&n>58,exp=p.sal>market(war(p))*2.2&&p.yr<=0&&p.sal>6000&&war(p)<.8;if((over||bad||exp)&&n>56&&(p.yr<=0||p.sal<3000)){release(p);n--;o.push(p.i)}}return o}
+// ---- 契約 ----
+function ask(p){const w=Math.max(0,(p.wr??war(p))*.6+war(p)*.4),m=market(w),lo=lowLim(p.sal);let a=p.sal+(m-p.sal)*(m>p.sal?.42:p.age>=33?.4:.28);if(p.fr&&m>p.sal)a=p.sal+(m-p.sal)*.75;a=clamp(a,p.sal*lo,Math.max(p.sal*2.6,2400));return Math.max(MINSAL,Math.round(a/(a>=10000?500:a>=2000?100:10))*(a>=10000?500:a>=2000?100:10))}
+const faOK=p=>!p.fr&&(p.fa||p.sv>=8);
+const prefY=p=>p.age>=33?1:p.age>=30?3:p.age<=25?1:2;
+// 満足度（1で合意）。理由も返すので、なぜ断られたかが分かる
+function mood(p,sal,yr,by,A){const why=[];let q=sal/A;const f=prefY(p);if(yr!==f){if(p.age>=29&&yr>f){q+=.03*Math.min(3,yr-f);why.push('長い契約を喜んでいる')}else if(p.age>=29&&yr<f){q-=.05*(f-yr);why.push(`${f}年契約を希望`)}else if(yr>f){q-=.035*(yr-f);why.push('複数年なら年俸の上乗せを希望')}}
+ const t=team(by);const k=G.rank?G.rank[TEAMS[by].lg].indexOf(by):3;if(p.t<0||p.fdec){q+=(2.5-k)*.012;why.push(k<=2?'上位の球団なので前向き':'下位の球団なので慎重')}
+ if(p.o===by||p.ex===by||p.t===by){q+=.03;why.push('在籍した球団に愛着')}if(sal<A)why.unshift(`希望は年${yen(A)}`);return{q,why}}
+const yen=v=>{v=Math.round(v);const o=Math.floor(v/10000),m=v%10000;return(o?o+'億':'')+(m||!o?m.toLocaleString()+'万':'')+'円'};
+function sign(p,sal,yr,by,how){const was=p.t;p.t=by;p.sal=sal;p.yr=yr;p.fdec=0;if(was!==by){p.lv=2;p.mv.push(`${G.y}年 ${how||'契約'} ${TEAMS[by].n}`)}delete p.ak;delete p.nego;delete p.ex}
+const need2=i=>roster(i).filter(p=>p.yr<=0);
+function faDeclare(p){p.fdec=1;p.ex=p.t;const i=p.t;p.t=-1;cleanOrd(i,p.i);p.mv.push(`${G.y0}年オフ FA宣言`)}
+function cpuRenew(i){for(const p of need2(i).sort((a,b)=>war(b)-war(a))){const A=ask(p);if(p.fr&&(war(p)<1||A>market(war(p))*1.8)){release(p,'契約満了');continue}if(!p.fr&&p.age>=25&&p.age<=32&&war(p)>4.6&&p.sv>=5&&rnd()<.1){sign(p,A,1,i);p.t=-1;cleanOrd(i,p.i);goMLB(p,'ポスティング');const f=Math.round(p.sal*1.5);team(i).bud+=f;continue}if(faOK(p)&&war(p)>1&&rnd()<.27){faDeclare(p);continue}if(!faOK(p)&&!p.fr&&A>market(Math.max(war(p),0))*3&&A>8000&&room(i)<0){release(p);continue}sign(p,A,p.fr?1:war(p)>4&&p.age>=27?1+ri(4):1,i)}
+ // 予算を超えたら、割高な選手から放出
+ let g=0;while(room(i)<0&&roster(i).length>54&&g++<14){const x=roster(i).filter(p=>p.sal>1200&&!p.rk).sort((a,b)=>(b.sal-market(war(b)))-(a.sal-market(war(a))))[0];if(!x)break;release(x,'自由契約')}}
+// FA市場：希望額と競合を見せ、一度の提示で決める
+const faPool=()=>Object.values(G.P).filter(p=>p.t<0).sort((a,b)=>war(b)-war(a));
+const faRank=p=>p.fdec?(p.sal>=12000?'A':p.sal>=5000?'B':'C'):'';
+const faComp=(p,sal,by=G.me)=>({A:.8,B:.6}[faRank(p)]||0)*p.sal*(p.ex===by?0:1);
+function faRivals(p){return G.T.filter(t=>t.i!==G.me&&hash(p.i,t.i*31+G.y)<clamp(.06+war(p)*.075,.02,.5)&&room(t.i)>ask(p)*1.05&&roster(t.i).length<SLOT-1).map(t=>t.i)}
+// ---- 現役ドラフト ----
+const gdElig=i=>roster(i).filter(p=>!p.fr&&p.sal<5000&&!p.fdec&&!faOK(p)&&!p.rk&&p.age>=21&&p.yr<=1);
+const gdPick=i=>gdElig(i).sort((a,b)=>{const c=p=>Math.max(war(p),0)+fut(p)*.5-Math.max(0,p.age-23)*.12;return c(a)-c(b)}).filter((p,k,a)=>k>=a.length*.35).slice(0,2);
+function gdStart(mine){const L={};for(const t of G.T){const a=t.i===G.me?mine.map(i=>G.P[i]):gdPick(t.i);L[t.i]=a.map(p=>p.i)}G.gd={L,out:[]}}
+function gdRun(want){// 人気の高い球団から指名。必ず1人ずつ出入りする
+ const g=G.gd,val=(i,p)=>fut(p)*1+(NEED[p.pos]-roster(i).filter(x=>x.pos===p.pos).length)*.12+hash(p.i,i)*.7;const pop={};for(const t of G.T)pop[t.i]=0;for(const t of G.T){const b=Object.entries(g.L).filter(([k])=>+k!==t.i).flatMap(([k,a])=>a.map(id=>[+k,G.P[id]])).sort((a,b)=>val(t.i,b[1])-val(t.i,a[1]))[0];if(b)pop[b[0]]++}
+ if(want)pop[G.P[want].t]+=0;const ord=G.T.map(t=>t.i).filter(i=>g.L[i].length).sort((a,b)=>pop[b]-pop[a]||rnd()-.5),gave=new Set(),got=new Set();let cur=ord[0];const src=Object.fromEntries(Object.entries(g.L).flatMap(([k,a])=>a.map(id=>[id,+k])));
+ while(cur!=null){const rest=ord.filter(i=>!got.has(i)&&i!==cur);const av=Object.entries(g.L).flatMap(([k,a])=>gave.has(+k)||+k===cur?[]:a);// 最後の1球団が自分の選手しか残らないのを防ぐ
+  let c=av.filter(id=>{const o=src[id];const r2=rest;if(r2.length===1&&!gave.has(r2[0])&&o!==r2[0])return false;return true});if(!c.length)c=av;if(!c.length)break;const p=cur===G.me&&want&&c.includes(want)?want:c.sort((a,b)=>val(cur,G.P[b])-val(cur,G.P[a]))[0];const o=src[p];gave.add(o);got.add(cur);g.out.push([p,o,cur]);const nx=!got.has(o)?o:ord.find(i=>!got.has(i));cur=nx}
+ for(const[p,o,n]of g.out){const q=G.P[p];cleanOrd(o,p);q.t=n;q.lv=2;q.mv.push(`${G.y0}年オフ 現役ドラフト ${TEAMS[o].n}→${TEAMS[n].n}`)}return g.out}
+// ---- トレード ----
+const canTrade=()=>G.ph==='off'||(G.ph==='camp')||(G.ph==='season'&&G.day<=G.ms.dead);
+// ---- 新外国人 ----
+// OV行: 名前,日本語名,リーグ,球団,年齢,守備,打,投,副,能力…,三振,成績,長打割合
+function ovP(ix){const o=OV[ix],dy=G.y-2027,age=o[4]+dy;const pit=o[5]==='P'||o[5]==='Q';let r=(pit?o.slice(9,14):o.slice(9,15)).slice();for(let y=1;y<=dy;y++){const a=o[4]+y,g=a<=25?2:a<=28?.7:a<=31?-.6:a<=34?-2:-3.6;r=r.map((v,k)=>clamp(v+g+(hash(ix*7+k,y)-.5)*7,1,130))}
+ return mkOP({ix,vb:o[18]||'',xb:o[19]||'',n:o[1]||o[0],en:o[0],lg:o[2],tm:o[3],age,pos:o[5],bt:o[6],th:o[7],sec:o[8],r:r.map(Math.round),k:pit?20:o[15],gp:pit?23:o[17],st:dy?`2026年 ${o[16]}`:o[16],jp:!!(o[1]&&/[一-龠]/.test(o[1]))})}
+const mkOP=p=>{const sd=+String(p.ix).replace('x','9');if(isP(p))p=mkPit({fr:1,...p},sd);return mkAb(p,p.xb,sd,p.st!=='架空の選手')};
+const ovGone=ix=>G.ovT[ix]!=null;
+let ovC=null,ovK='';
+function ovList(){const k=G.y+'|'+Object.keys(G.ovT).length+'|'+(G.ovx||[]).length;if(ovK===k)return ovC;ovK=k;const a=[];for(let i=0;i<OV.length;i++){if(ovGone(i))continue;const p=ovP(i);if(p.age>40||(p.age>36&&hash(i,G.y)<.4))continue;p.v=ovr(p);const d=ovDeal(p);p.ask=d.ask;p.int=d.int;a.push(p)}
+ (G.ovx||[]).forEach((p,j)=>{if(ovGone('x'+j))return;const age=p.age+G.y-p.y;if(age>36)return;const q=mkOP({...p,ix:'x'+j,age,st:'架空の選手'});q.v=ovr(q);const d=ovDeal(q);q.ask=d.ask;q.int=d.int;a.push(q)});return ovC=a}
+// 関心度：メジャーの主力は日本に来ない。実績のわりに出番の少ない選手ほど前向き
+function ovDeal(p){const w=war(p),m=market(Math.max(w,0));const fl={MLB:12000,'3A':6500,KBO:8000,MEX:2600}[p.lg]||6000;let int=p.lg==='MLB'?(w>3.2?0:w>1.8?1:2):p.lg==='3A'?(p.age<=24&&w>1.5?1:3):3;if(p.jp)int=w>5?0:p.age>=34?2:1;const mult=[4,2.2,1.35,1][int]*(p.lg==='MLB'?1.35:1);return{int,ask:Math.round(Math.max(fl,m*.85+fl*.45)*mult/500)*500}}
+const INT=['日本行きの考えなし','条件しだい','前向き','とても前向き'];
+const ovClosed=p=>{const n=G.neg?.['o'+p.ix];return!!(n&&n.y===G.y&&n.end)};
+function ovSign(p,sal,yr,by){// 日本野球への適応で、見込みから上下する
+ const ad=rn()*5-1.5;const q=mkP({n:p.jp?p.n:p.n.includes(' ')?p.en.split(' ').slice(1).join(' '):p.n,en:p.en,age:p.age,bt:p.bt,th:p.th,pos:p.pos,sec:p.sec||'',r:p.r.map((v,k)=>clamp(Math.round(v+ad+rn()*3),1,130)),k:p.k,gp:p.gp,br:p.br,vo:p.vo,ab:(p.ab||[]).slice(),sal,yr,fr:p.jp?0:1,sv:p.jp?9:0,t:by,pt:0});q.mv=[`${p.lg==='MEX'?'メキシカンリーグ':p.lg} ${p.tm||''}`.trim(),`${G.y}年 新加入 ${TEAMS[by].n}`];G.ovT[p.ix]=1;if(by===G.me)news(`${p.jp?'':'新外国人の'}${p.n}と合意（${yen(sal)}×${yr}年）`,'big');return q}
+function cpuForeign(i,max=6){let n=roster(i).filter(p=>p.fr).length,k=0;const L=ovList().filter(p=>p.int>=2&&!p.jp&&p.v>=48);while(n<max&&k++<5&&roster(i).length<SLOT-1){const rm=room(i)-Math.max(0,60-roster(i).length)*700;const c=L.filter(p=>!ovGone(p.ix)&&p.ask<=rm*.8&&p.ask<=35000).map(p=>[p,p.v-p.ask/3300+rnd()*7-(roster(i).filter(x=>x.pos===p.pos&&x.fr).length)*4]).sort((a,b)=>b[1]-a[1])[0];if(!c)break;ovSign(c[0],c[0].ask,rnd()<.2?2:1,i);n++}}
+function cpuFill(i){const F=faPool().filter(p=>p.age<=35);while(roster(i).length<60){const c=roster(i).reduce((m,p)=>(m[p.pos]=(m[p.pos]||0)+1,m),{});let q=F.filter(p=>p.t<0&&p.sal*lowLim(p.sal)<=room(i)).sort((a,b)=>(fut(b)+(NEED[b.pos]-(c[b.pos]||0))*.3)-(fut(a)+(NEED[a.pos]-(c[a.pos]||0))*.3))[0];if(!q){const u=[...PORD].sort((a,b)=>(c[a]||0)/NEED[a]-(c[b]||0)/NEED[b])[0];q=mkFill(u)}sign(q,Math.max(MINSAL,Math.min(ask(q),market(Math.max(0,war(q))))),1,i,'入団')}}
+function mkFill(u){const pit=u==='P'||u==='Q';const r=(pit?[34,30,38,34,u==='P'?58:22]:[22,20,35,45,50,46]).map(v=>Math.round(clamp(v+rn()*6,3,90)));const p=mkP({n:jname(),age:20+ri(5),pos:u,r,k:24,pt:rn(),bt:rnd()<.4?'L':'R'});p.mv=[`${G.y}年 育成選手から支配下へ`];return p}
+function cpuMid(){for(const t of G.T){if(t.i===G.me)continue;if(rnd()<.09&&roster(t.i).filter(p=>p.fr&&p.inj<20).length<5)cpuForeign(t.i,6)}}
+// ---- 難易度と球団の資金（GMとしての経営） ----
+const DIFF=[{n:'やさしい',fund:.6,inc:1.03,rounds:6,prem:.5,tq:.95,d:'収入が多く、交渉相手もねばり強く付き合ってくれます'},{n:'ふつう',fund:.35,inc:.975,rounds:5,prem:1,tq:1,d:'下位が続くと資金が苦しくなります'},{n:'むずかしい',fund:.18,inc:.945,rounds:4,prem:1.4,tq:1.07,d:'最初の資金が少なく、選手の要求もきびしくなります'}];
+const diff=()=>DIFF[G.diff??1];
+const OPS=.57;
+const newFin=()=>({gate:0,tv:0,goods:0,ps:0,pay:0,coach:0,ops:0,bon:0,trin:0,trout:0,up:0});
+function money(k,v){const t=team(G.me);if(!t.fin)return;t.fin[k]+=v;t.fund+=v}
+function initGM(d=1){G.diff=d;const t=team(G.me);t.fund=Math.round(t.base*diff().fund/100)*100;t.fund0=t.fund;t.fin=newFin();G.trust=50;G.goal=G.hist?.length?mkGoal():3;G.fs??=[];G.ofr=[];G.neg={};G.abroad??=[]}
+function mkGoal(){const r=G.rank?G.rank[TEAMS[G.me].lg].indexOf(G.me)+1:4;return r<=1?1:r<=3?2:r===4?3:4}
+const goalN=g=>({1:'リーグ優勝',2:'2位以内',3:'Aクラス（3位以内）',4:'4位以内'})[g];
+// 1日分の出入り。収入は人気と勝率、支出は年俸の日割り
+function dayMoney(gs){const t=team(G.me),D=G.last+1,b=t.base,f=t.fans/100,inc=diff().inc;money('pay',-payroll(G.me)/D);money('coach',-coachPay(t)/D);money('ops',-b*OPS/D);money('tv',(b*.57+30000)*inc/D);
+ if(gs.some(g=>g[0]===G.me)){const w=t.w+t.l>=10?pct(t):.5;money('gate',b*.62*(.75+.5*f)*(.8+.4*w)*inc/71);money('goods',b*.3*(.4+1.2*f)*inc/71)}
+ if(G.day%30===29&&t.w+t.l>=20)t.fans=clamp(t.fans+(pct(t)-.5)*14,5,99)}
+// このまま進んだときの決算見込み
+function forecast(){const t=team(G.me);if(G.ph!=='season')return t.fund;const L=(G.last+1-G.day)/(G.last+1),b=t.base,f=t.fans/100,inc=diff().inc,w=t.w+t.l>=10?pct(t):.5;let h=0;for(let d=G.day;d<=G.last;d++)if((G.sch[d]||[]).some(g=>g[0]===G.me))h++;
+ return t.fund+L*((b*.57+30000)*inc-payroll(G.me)-coachPay(t)-b*OPS)+h/71*(b*.62*(.75+.5*f)*(.8+.4*w)+b*.3*(.4+1.2*f))*inc}
+// 決算。資金がマイナスなら破産
+function settle(){const t=team(G.me),r=G.rank[TEAMS[G.me].lg].indexOf(G.me)+1,ok=r<=G.goal,plus=t.fund>=t.fund0;G.trust=clamp(G.trust+(ok?12:-6*(r-G.goal))+(plus?4:-4)+(G.champ===G.me?10:0),0,100);
+ const x={y:G.y,rank:r,goal:G.goal,ok,fund0:Math.round(t.fund0),fund:Math.round(t.fund),fin:Object.fromEntries(Object.entries(t.fin).map(([k,v])=>[k,Math.round(v)])),trust:Math.round(G.trust)};G.fs.push(x);if(G.fs.length>40)G.fs.shift();
+ if(t.fund<0){G.over={y:G.y,fund:Math.round(t.fund)};G.ph='over';news(`${TEAMS[G.me].f}は資金が尽きて破産しました`,'big');return false}
+ t.fund=x.fund;const ex=Math.round(Math.max(0,x.fund-t.base*.45)*.75/100)*100;if(ex){t.fund-=ex;x.fin.up=-ex;x.fund=t.fund}t.fund0=t.fund;t.fin=newFin();return true}
+// 資金を今季の選手予算へ回す。オーナーの信頼が低いと多くは出ない
+const addMax=()=>{const t=team(G.me);return Math.max(0,Math.floor(Math.min(t.fund*.5,t.base*(.05+G.trust/500)-(t.added||0))/1000)*1000)};
+function addBud(v){const t=team(G.me);if(v>addMax()||v<=0)return false;t.bud+=v;t.added=(t.added||0)+v;return true}
+// ---- 契約交渉（何度もやり取りする） ----
+// top=最初の要求、low=本音の下限（画面には出さない）、cur=いまの要求、left=残り回数
+const rnd10=v=>{const s=v>=10000?500:v>=2000?100:10;return Math.round(v/s)*s};
+function nego(p,kind){G.neg??={};const k=kind==='o'?'o'+p.ix:p.i;let n=G.neg[k];if(n&&n.y===G.y&&n.kind===kind)return n;const u=hash((+p.i||hash(String(p.ix).length*31+(parseInt(String(p.ix).replace('x',''))||0),7)*1e6|0),G.y*3),pr=diff().prem;let low,top;
+ if(kind==='o'){low=p.ask*(.86+u*.12);top=p.ask*(1+.06*pr*u)}else{low=ask(p);const big=clamp((low-2500)/20000,0,1);top=low*(1+(.04+.16*u)*pr*big+(p.t<0?.03*big:0));low*=1-.04*big*(1-u)}
+ low=Math.max(MINSAL,rnd10(low));top=Math.max(low,rnd10(top));return G.neg[k]={y:G.y,kind,low,cur:top,top,left:diff().rounds-(u<.2?1:0),log:[],u}}
+// 提示の手応え。本音は見えないので、少しだけずれて見える
+function feel(p,kind,sal,yr){const n=nego(p,kind),m=kind==='o'?ovMood(p,sal,yr,n.low):mood(p,sal,yr,G.me,n.low);return{q:m.q+(n.u-.5)*.05,why:m.why.filter(x=>!x.startsWith('希望は年'))}}
+function ovMood(p,sal,yr,A){let q=sal/A;const why=[INT[p.int]];if(yr>=2){q+=p.age>=30?.06:.02;why.push('複数年契約を歓迎')}if(yr>=3)q+=.03;return{q,why}}
+function talk(p,kind,sal,yr){const n=nego(p,kind);if(n.end)return{ok:0,end:1,msg:'今回の交渉は終わっています'};
+ if(kind==='o'){if(p.int===0)return{ok:0,end:1,msg:'メジャーでの現役続行を希望しており、交渉に応じません'};if(roster(G.me).length>=lim(G.me))return{ok:0,hold:1,msg:'支配下が70人いっぱいです'};if(sal>room(G.me))return{ok:0,hold:1,msg:'選手予算を超えています'}}
+ if(kind==='f'){if(roster(G.me).length>=lim(G.me))return{ok:0,hold:1,msg:'支配下が70人いっぱいです'};if(sal>room(G.me))return{ok:0,hold:1,msg:'選手予算を超えています'}}
+ const cutNG=kind==='r'&&!p.fr&&sal<p.sal*lowLim(p.sal)&&sal<n.cur;
+ const m=kind==='o'?ovMood(p,sal,yr,n.low):mood(p,sal,yr,G.me,n.low);n.left--;let msg,ok=0;
+ if(!cutNG&&(sal>=n.cur&&m.q>=.93||m.q>=.985||(n.left<=0&&m.q>=.955)))ok=1;
+ if(ok)msg=sal>=n.cur?'「ありがとうございます。お世話になります」':n.left<=0?'「…分かりました。この条件でお受けします」':'「納得のいく条件です。サインします」';
+ else if(cutNG)msg=`「減額制限（${p.sal>10000?40:25}%）を超える提示は受けられません」`;
+ else{const g=1-m.q;if(g>.3){n.left--;msg='「評価していただけていないようですね」（印象を悪くしました）'}else{const d=(n.cur-n.low)*(g<.08?.55:g<.16?.35:.15);n.cur=Math.max(n.low,rnd10(n.cur-d));msg=g<.05?`「あと少しです。${yen(n.cur)}ならどうでしょう」`:g<.14?`「${yen(n.cur)}まで歩み寄れます」`:`「その額では難しいです。希望は${yen(n.cur)}です」`}
+  const y=kind==='o'?0:prefY(p);if(y&&yr<y&&p.age>=29)msg+=`「できれば${y}年契約を」`}
+ n.log.push([sal,yr,msg,ok]);if(ok)n.end=1;else if(n.left<=0){n.end=1;n.fail=1}return{ok,end:n.end,fail:n.fail,msg,why:m.why}}
+// 決裂：自由契約になり、実力のある選手はメジャーへ、ほかの選手は他球団との交渉へ
+function goMLB(p,why){const y=G.y+1+ri(3);G.abroad??=[];G.abroad.push({p,y,g:G.y});cleanOrd(p.t<0?0:p.t,p.i);delete G.P[p.i];p.t=-1;p.fdec=0;p.mv.push(`${G.y-1}年オフ ${why} メジャーへ`);news(`${p.n}がメジャーに挑戦`,'big')}
+const mlbOdds=p=>p.fr?(p.age<=33&&war(p)>2.5?.3:0):p.age<=33?clamp((war(p)-2.6)*.2,0,.65):0;
+function breakup(p){const i=p.t;release(p,'交渉決裂');p.bk=G.y;if(rnd()<mlbOdds(p)){goMLB(p,'交渉決裂');return'mlb'}p.ex=i;return'free'}
+// メジャーから戻る選手
+function comeBack(){const L=G.abroad||[];G.abroad=[];for(const a of L){if(a.y>G.y){G.abroad.push(a);continue}const p=a.p,e=G.y-a.g;for(let k=0;k<e*6;k++)grow(p);p.age+=e;if(p.age>=41)continue;p.t=-1;p.lv=2;p.yr=0;p.sv=Math.max(p.sv,8);p.s=blankS();p.f=blankS();p.inj=0;p.sal=Math.max(3000,Math.min(market(war(p)),40000));p.wr=war(p);delete p.bk;delete p.ex;p.mv.push(`${G.y-1}年オフ メジャーから復帰`);G.P[p.i]=p;if(war(p)>1)news(`${p.n}が日本球界復帰を希望`,'big')}}
+// ---- FA（3回に分けて交渉する） ----
+function faBids(p,rd){const A=p.ak||(p.ak=ask(p)),b=[];for(const i of faRivals(p)){if(war(p)<.4&&roster(i).length>=62)continue;const c=roster(i).filter(x=>x.pos===p.pos&&war(x)>war(p)).length;if(c>=(p.pos==='O'?3:'PQ'.includes(p.pos)?5:1)&&hash(p.i*3+1,i+G.y)<.7)continue;const s=A*(.88+rd*.055+hash(p.i,i+G.y*7)*(.24+clamp(room(i)/150000,0,.4)));if(s+faComp(p,s,i)<=room(i))b.push([i,Math.round(s/10)*10,Math.max(1,Math.min(4,prefY(p)+(hash(p.i,i*5)<.5?1:0)))])}
+ if(rd===3&&!b.length&&war(p)>1.3){const s=Math.round(A*.99/10)*10;G.T.filter(t=>t.i!==G.me&&t.i!==p.ex&&s+faComp(p,s,t.i)<=room(t.i)&&roster(t.i).length<SLOT).sort((x,y)=>room(y.i)-room(x.i)).slice(0,2).forEach(t=>b.push([t.i,s,prefY(p)]))}return b}
+function faRound(offers,rd){const out=[],TH=[0,1.14,1.05,.94][rd];for(const p of faPool()){if(p.t>=0||!G.P[p.i])continue;const A=p.ak||(p.ak=ask(p)),o=offers[p.i],b=faBids(p,rd);if(o&&p.bk!==G.y&&o.sal+faComp(p,o.sal)<=room(G.me)&&roster(G.me).length<lim(G.me))b.push([G.me,o.sal,o.yr]);
+  const q=b.map(x=>[...x,mood(p,x[1],x[2],x[0],A).q]).sort((a,b)=>b[3]-a[3]),w=q[0],mine=q.find(x=>x[0]===G.me);
+  if(rd===2&&p.fdec&&(!w||w[3]<1.1)&&rnd()<mlbOdds(p)*.5){out.push([p.i,-2,0,0,!!o,[],p.n]);goMLB(p,'FA宣言');continue}
+  if(w&&w[3]>=TH){const c=faComp(p,w[1],w[0]),dc=p.fdec,ex=p.ex,rk=faRank(p),sal0=p.sal;if(w[0]===G.me)money('bon',0);sign(p,w[1],w[2],w[0],dc?'FA移籍':'入団');out.push([p.i,w[0],w[1],w[2],!!o,[],p.n]);if(c&&ex!=null&&ex!==w[0])(G.cmp??=[]).push({p:p.i,n:p.n,to:w[0],ex,rk,sal:sal0});if(war(p)>2.2)news(`${p.n}が${TEAMS[w[0]].n}と合意（${yen(w[1])}×${w[2]}年）`,'')}
+  else if(o){const best=q.find(x=>x[0]!==G.me);out.push([p.i,-1,0,0,true,rd>=3?['条件が折り合わず']:!mine?['予算か支配下の枠が足りません']:best&&best[3]>mine[3]?[`${TEAMS[best[0]].n}が年${yen(best[1])}前後を提示しています`]:mine[3]<.94?['希望に届いていません']:['ほかの球団の話も聞いてから決めたいそうです'],p.n])}}
+ autoComp();return out}
+// ---- FAの補償（人的補償か金銭） ----
+const compCash=(c,man)=>Math.round(c.sal*({A:[.8,.5],B:[.6,.4]})[c.rk][man?1:0]);
+const protVal=p=>Math.max(war(p),0)*.9+Math.max(fut(p),0)*.75-(p.sal>market(war(p))*2.5?1.5:0);
+const protAuto=i=>roster(i).filter(p=>!p.fr&&!p.nw&&!p.rk).sort((a,b)=>protVal(b)-protVal(a)).slice(0,28).map(p=>p.i);
+function compList(c){const pr=new Set(c.to===G.me?(G.prot||protAuto(G.me)):protAuto(c.to));return roster(c.to).filter(p=>!p.fr&&!pr.has(p.i)&&!p.nw&&!p.rk&&p.i!==c.p).sort((a,b)=>protVal(b)-protVal(a))}
+function compDo(c,pid){const v=compCash(c,!!pid);team(c.to).spent+=v;team(c.ex).bud+=v;if(c.to===G.me)money('bon',-v);if(c.ex===G.me)money('trin',v);if(pid){const q=G.P[pid];cleanOrd(c.to,pid);q.t=c.ex;q.lv=2;q.mv.push(`${G.y-1}年オフ 人的補償 ${TEAMS[c.to].n}→${TEAMS[c.ex].n}`);news(`${c.n}の人的補償で${q.n}が${TEAMS[c.ex].n}へ`,c.to===G.me||c.ex===G.me?'big':'')}G.cmp=G.cmp.filter(x=>x!==c);return pid}
+const compPick=c=>{const b=compList(c)[0];return b&&protVal(b)>.95&&roster(c.ex).length<SLOT?b.i:0};
+function autoComp(){for(const c of(G.cmp||[]).slice())if(c.to!==G.me&&c.ex!==G.me)compDo(c,compPick(c))}
+// ---- トレード（理由つき） ----
+const faLeft=p=>p.fr?9:p.fa||p.sv>=8?0:8-p.sv;
+const faNear=p=>!p.fr&&p.yr<=1&&(p.fa||p.sv>=7);
+// 球団の立場：優勝争い win／若返り build／年俸を減らしたい pay
+function stance(i){const t=team(i),l=TEAMS[i].lg;let r;if(G.ph==='season'&&t.w+t.l>25)r=table(l).findIndex(x=>x.i===i);else r=G.rank?G.rank[l].indexOf(i):2.5;const h=hash(i,G.y*13);return{win:r<=2&&h<.85,build:r>=4||(r===3&&h<.4),pay:room(i)<t.bud*(.025+h*.03)||(h>.8)}}
+const SPR={P:9,Q:10,C:3,1:2,2:2,3:2,S:2,O:6};
+function depthN(i,p,ex=[]){return roster(i).filter(x=>x.pos===p.pos&&!ex.includes(x.i)&&x.i!==p.i&&war(x)>=war(p)).length}
+function tv(i,p,st,ex){const w=Math.max(0,war(p)),f=Math.max(0,fut(p));let a=.55,b=.6;if(st.win){a=.78;b=.38}if(st.build){a=.36;b=.82}let v=Math.pow(w*a+f*b,1.45)*10;if(faNear(p))v*=st.build?.55:st.win?.95:.78;const d=depthN(i,p,ex);v*=d>=(p.pos==='O'?4:'PQ'.includes(p.pos)?7:2)?.78:d===0?1.14:1.04;const over=Math.max(0,p.sal-market(war(p)));v-=over/(st.pay?1100:1900)*Math.min(Math.max(1,p.yr),3);return v}
+const CU=450; // 金銭1単位（万円）
+function tradeEval(i,give,get,cash=0){// give:自分→相手, get:相手→自分, cash:自分が払う金額（マイナスは受け取る）
+ const st=stance(i),A=give.map(x=>G.P[x]),B=get.map(x=>G.P[x]),S=a=>a.sort((x,y)=>y-x).reduce((s,v,k)=>s+v*(v<0?1:[1,.62,.4][k]),0);
+ let a=S(A.map(p=>tv(i,p,st,get))),b=S(B.map(p=>tv(i,p,st,[])));const sA=A.reduce((s,p)=>s+p.sal,0),sB=B.reduce((s,p)=>s+p.sal,0),rel=sB-sA;a+=cash>0?cash/CU:0;b+=cash<0?-cash/CU:0;
+ const say=[];if(rel>2000&&st.pay){a+=rel/2600;say.push('年俸を減らせるので歓迎')}else if(rel>6000){a+=rel/11000;say.push('年俸の負担が減るのは助かる')}
+ if(b<0){a-=b;b=0}
+ if(A.some(faNear))say.push(st.win?'FAが近くても、今季勝つために欲しい':'FAが近い選手には大きな見返りを出しにくい');if(B.some(p=>faNear(p)&&war(p)>1))say.push('FAで失う前に、見返りがほしい');
+ if(st.build&&A.some(p=>p.age<=25&&fut(p)>1))say.push('若い選手を集めたい');if(st.win&&A.some(p=>war(p)>1.5))say.push('優勝争いの戦力になる');if(A.some(p=>war(p)>.6&&depthN(i,p,get)<=1))say.push('足りない守備位置が埋まる');
+ const why=[],nR=roster(i).length+give.length-get.length,mR=roster(G.me).length-give.length+get.length;if(nR>SLOT||mR>lim(G.me))why.push('支配下70人を超えます');if(rel<0&&room(i)+rel-Math.min(0,cash)*0<0)why.push('相手球団の予算を超えます');if(rel>0&&room(G.me)-rel<0)why.push('自分の球団の予算を超えます');if(cash>0&&cash>team(G.me).fund)why.push('球団の資金が足りません');if(cash<0&&-cash>team(i).base*.06)why.push('相手が出せる金額を超えています');
+ if(nR<45)why.push('相手の人数が足りません');const q=(a+.4)/((b+.4)*diff().tq);return{q,say,block:why,msg:why[0]||(q>=1?'応じてくれそうです':q>=.85?'あと少し見返りがほしい':q>=.6?'釣り合っていません':'相手にされません')}}
+function mvTrade(a,b,give,get,why){for(const[L,o,n]of[[give,a,b],[get,b,a]])for(const id of L){const p=G.P[id];cleanOrd(o,id);p.t=n;p.lv=2;p.mv.push(`${G.y}年 トレード ${TEAMS[o].n}→${TEAMS[n].n}`)}
+ const nm=(L)=>L.map(x=>G.P[x].n).join('・')||'金銭';news(`トレード：${TEAMS[a].n} ${nm(give)} ⇔ ${TEAMS[b].n} ${nm(get)}${why?`（${why}）`:''}`,a===G.me||b===G.me?'big':'');for(const i of[a,b])if(i!==G.me)autoDepth(i)}
+function trade(i,give,get,cash=0){const e=tradeEval(i,give,get,cash);if(e.block.length||e.q<1||give.length+get.length<1||(!give.length&&!(cash>0))||(!get.length&&!(cash<0)))return e;mvTrade(G.me,i,give,get);if(cash>0){money('trout',-cash);team(i).bud+=cash}if(cash<0){money('trin',-cash);team(i).spent+=-cash}G.ofr=(G.ofr||[]).filter(o=>!o.give.concat(o.get).some(x=>give.includes(x)||get.includes(x)));return{...e,ok:1}}
+// CPU a が b に持ちかける案を1つ作る。a,b とも自分の立場で得と思える組み合わせだけ
+function mkOffer(a,b){const sa=stance(a),sb=stance(b),ok=p=>!p.rk&&p.inj<30&&!(p.age<=20&&p.h.length<1),Ra=roster(a).filter(ok),Rb=roster(b).filter(ok),kinds=[];
+ if(sa.pay)kinds.push(['年俸を減らしたい',Ra.filter(p=>p.sal>=7000&&p.sal>market(war(p))*1.1&&war(p)>.2),Rb.filter(p=>p.sal<4000&&war(p)<1.6)]);
+ if(!sa.win)kinds.push(['FAで失う前に若手と交換したい',Ra.filter(p=>faNear(p)&&war(p)>1.3),Rb.filter(p=>p.age<=25&&fut(p)>.9&&war(p)<2.4)]);
+ if(sa.build)kinds.push(['若手に切り替えたい',Ra.filter(p=>p.age>=29&&war(p)>1.2),Rb.filter(p=>p.age<=25&&fut(p)>.8&&war(p)<2.2)]);
+ if(sa.win)kinds.push(['優勝のために即戦力がほしい',Ra.filter(p=>p.age<=25&&fut(p)>.8&&war(p)<1.8),Rb.filter(p=>war(p)>1.2&&(faNear(p)||p.age>=28)&&depthN(a,p)<=(p.pos==='O'?2:'PQ'.includes(p.pos)?5:1))]);
+ kinds.push(['お互いの足りない守備位置を埋めたい',Ra.filter(p=>war(p)>.3&&depthN(a,p)>=(p.pos==='O'?3:'PQ'.includes(p.pos)?6:1)),Rb.filter(p=>war(p)>.3&&depthN(a,p)<=1&&depthN(b,p)>=1)]);
+ const L=kinds.filter(k=>k[1].length&&k[2].length);if(!L.length)return null;const[why,A,B]=pick(L);let best=null,bv=0;const ra=room(a),rb=room(b);for(let k=0;k<90;k++){const x=pick(A),y=pick(B);if(x===y)continue;const ds=x.sal-y.sal;if(ds>0&&ds>rb||ds<0&&-ds>ra)continue;const ga=(tv(a,y,sa,[x.i])+(ds>0&&sa.pay?ds/2600:0)+.6)/(Math.max(0,tv(a,x,sa,[]))+.6),gb=(tv(b,x,sb,[y.i])+(ds<0&&sb.pay?-ds/2600:0)+.6)/(Math.max(0,tv(b,y,sb,[]))+.6);const v=Math.min(ga,gb);if(ga>=1&&gb>=(b===G.me?.8:.98)&&v>bv&&Math.max(ga,gb)<2.6){bv=v;best={a,b,give:[x.i],get:[y.i],why}}}return best}
+// 球団どうしの成立と、自分への打診
+function cpuTrades(n,mine){for(let k=0;k<n;k++){const a=ri(12),b=ri(12);if(a===b||a===G.me||b===G.me)continue;const o=mkOffer(a,b);if(o)mvTrade(a,b,o.give,o.get,o.why)}
+ G.ofr=(G.ofr||[]).filter(ofrOK);for(let k=0;k<mine&&G.ofr.length<4;k++){const a=ri(12);if(a===G.me||G.ofr.some(o=>o.a===a))continue;const o=mkOffer(a,G.me);if(o&&tradeEval(a,o.get,o.give).q>=1){o.id=(G.oid=(G.oid||0)+1);o.till=G.ph==='season'?Math.min(G.day+21,G.ms.dead):0;G.ofr.push(o);news(`${TEAMS[a].n}からトレードの打診（${o.why}）`,'heal')}}}
+// 自分の選手を出したとき、各球団から引き出せそうな相手を探す
+function shop(pid){const x=G.P[pid],o=[];for(const t of G.T){if(t.i===G.me)continue;const c=roster(t.i).filter(p=>!p.rk&&p.inj<60).map(p=>[p,tradeV(p)]).sort((a,b)=>b[1]-a[1]);for(const[p,v]of c){if(v<tradeV(x)*.35)break;const e=tradeEval(t.i,[pid],[p.i]);if(!e.block.length&&e.q>=1){o.push({a:t.i,give:[p.i],get:[pid],why:e.say[0]||'戦力の釣り合いが取れる',v});break}}}return o.sort((a,b)=>b.v-a.v).slice(0,8)}
+// 相手が放出を考えていそうな選手
+function outList(i){const st=stance(i);return roster(i).filter(p=>!p.rk).map(p=>{const w=war(p);return[p,faNear(p)&&w>1&&!st.win?'FAで失う前に放出も':st.pay&&p.sal>=7000&&p.sal>market(w)*1.1?'年俸が負担':st.build&&p.age>=30&&w>1?'若返りのため':w>.6&&depthN(i,p)>=(p.pos==='O'?4:'PQ'.includes(p.pos)?8:2)?'同じ守備位置に選手が多い':'']}).filter(x=>x[1]).sort((a,b)=>war(b[0])-war(a[0])).slice(0,7)}
+function ofrOK(o){return canTrade()&&(G.ph!=='season'||(o.till&&G.day<=o.till))&&o.give.every(x=>G.P[x]?.t===o.a)&&o.get.every(x=>G.P[x]?.t===G.me)}
+// ---- オフの進行 ----
+const STG=[['cut','引退・戦力外','10月〜11月'],['renew','契約更改','11月〜12月'],['fa','FA市場','11月〜1月'],['gd','現役ドラフト','12月'],['market','補強とコーチ','12月〜1月'],['camp','春季キャンプ','2月〜3月']];
+function toOff(){if(!settle())return false;G.ph='off';yearEnd();return true}
+function stCut(){cpuTrades(5,2);for(const t of G.T)if(t.i!==G.me)cpuCut(t.i);G.stage='renew';for(const p of Object.values(G.P)){delete p.ak}}
+function stRenew(){for(const p of need2(G.me)){// 未更改のまま進めたら、FA権があれば宣言、なければ希望額で自動更改
+   if(p.fr)release(p,'契約満了');else if(faOK(p)&&war(p)>.8)faDeclare(p);else sign(p,nego(p,'r').cur,1,G.me)}for(const t of G.T)if(t.i!==G.me)cpuRenew(t.i);G.stage='fa';for(const p of Object.values(G.P)){delete p.ak}}
+function stFa(offers,rd){let r=[];if(rd)r=faRound(offers||{},rd);else for(let k=1;k<=3;k++)r.push(...faRound(offers||{},k).filter(x=>x[1]!==-1||k===3));if(!rd||rd>=3)G.stage='gd';return r}
+const faDone=()=>{for(const c of(G.cmp||[]).slice())compDo(c,c.ex===G.me?0:compPick(c));G.stage='gd'};
+function stMarketEnd(){for(const t of G.T)if(t.i!==G.me){cpuForeign(t.i);cpuFill(t.i);cpuCoach(t)}
+ // 引退しなかった無所属選手の整理と、海外の新しい選手の追加
+ for(const p of Object.values(G.P))if(p.t<0&&(p.age>=33||war(p)<-.5||rnd()<.4))delete G.P[p.i];
+ (G.ovx??=[]);for(let k=0;k<70;k++){const pit=rnd()<.52,u=pit?(rnd()<.5?'P':'Q'):pick(['1','1','3','O','O','2','C']),lv=pick(['3A','3A','3A','MEX','KBO','MLB']),b={'3A':47,MEX:41,KBO:49,MLB:53}[lv];G.ovx.push({n:pick(FF)+' '+pick(FN),en:'',lg:lv,tm:'',y:G.y,age:22+ri(9),pos:u,bt:rnd()<.35?'L':'R',th:rnd()<.25?'L':'R',sec:'',r:(pit?[b+4,b-2,b,b,u==='P'?80:22]:[b-4,b+4,b-1,u==='1'?28:45,54,u==='1'?40:48]).map(v=>Math.round(clamp(v+rn()*9,1,97))),k:22,gp:23})}G.ovx.forEach(p=>p.en||(p.en=p.n));if(G.ovx.length>400){/* 古い順に枠を空ける（番号は変えない）*/}
+ G.stage='camp'}
+function cpuCoach(t){for(const c of COACH){const x=t.co[c[0]];if(!x||x.yr<=0){const rm=room(t.i)+(x?x.sal:0);const s=rm>30000?4:rm>12000?3:2;t.co[c[0]]=mkCoach(c[0],clamp(s+(rnd()<.3?1:0),1,5))}}}
+const coachCost=c=>c.sal;
+function hire(k,j){const c=G.cands[k][j],t=team(G.me);const o=t.co[k]&&!t.co[k].ex?t.co[k].sal:t.co[k]?.sal||0;if(c.sal-o>room(G.me))return false;t.co[k]={...c,yr:2};G.cands[k].splice(j,1);return true}
+const keepCoach=k=>{const c=team(G.me).co[k];if(c){c.yr=2;delete c.ex}};
+function stCamp(){for(const t of G.T)if(t.i!==G.me)roster(t.i).forEach(p=>{if(G.y%2||!p.tr)autoTrain(p)});for(const k in team(G.me).co){const c=team(G.me).co[k];if(c?.ex)keepCoach(k)}for(const p of Object.values(G.P)){grow(p,1/6);p.inj=Math.max(0,p.inj-120);delete p.ak;delete p.nego;delete p.ex}delete G.ng;G.neg={};G.cmp=[];G.ofr=[];delete G.prot;startSeason()}
+function stGd(want){const r=gdRun(want);G.stage='market';delete G.gd;cpuTrades(9,3);return r}
+// ---- おまかせ ----
+const fillMe=()=>cpuFill(G.me);
+const autoTrain=p=>{const pit=isP(p);if(p.age>=31){p.tr=0;return}if(pit){const k=[0,1,2,3].sort((a,b)=>p.r[a]-p.r[b])[0];p.tr=k+1}else{const w=[p.r[0]+4,p.r[1]+(p.pos==='1'?-14:p.pos==='O'||p.pos==='3'?-2:14),p.r[2]+10,p.r[3]+24,p.r[5]+('CS2'.includes(p.pos)?-2:14)];p.tr=w.indexOf(Math.min(...w))+1}};
+const save=()=>JSON.stringify(G);
+let NP=null;const nk=n=>n.replace(/[\s　]/g,'');
+// 前の版のデータ：投手の見直し分（年ごとに薄める）と特殊能力、公式の球速を足す
+function upV2(){const M={},Q={};for(const a of NP||[])M[nk(a[1])+a[3]]=a;for(const o of OV||[])Q[o[0]+(o[4])]=o;const dy=G.y-2027,f=Math.max(0,1-dy*.25);
+ for(const p of Object.values(G.P)){const a=p.o!=null?M[nk(p.n)+(p.age-dy)]:null,o=p.en?Q[p.en+(p.age-dy)]:null;if(a&&a[17]&&f)p.r=p.r.map((v,k)=>clamp(Math.round((v+(a[17][k]||0)*f)*10)/10,1,130));
+  if(o&&o[18]&&isP(p)&&!p.o){p.vo=Math.round((+o[18].slice(0,3)-spBase(p))*10)/10-dy*.3;p.br=o[18].slice(3)||p.br}if(p.r?.length)mkAb(p,a?a[16]:o?o[19]:'',p.i,!!(a||o))}
+ (G.rd?.c||[]).forEach(p=>mkAb(p,'',p.id+G.y*300));G.v=2}
+// 日本の投手の球速、球種、変化量と、野手の走力、肩力の見直し
+function upV3(){const M={};for(const a of NP||[])M[nk(a[1])+a[3]]=a;const dy=G.y-2027,f=Math.max(0,1-dy*.25);for(const p of Object.values(G.P)){const a=p.o!=null?M[nk(p.n)+(p.age-dy)]:null;if(!a)continue;if(a[20]&&f)p.r=p.r.map((v,k)=>clamp(Math.round((v+(a[20][k]||0)*f)*10)/10,1,130));
+ if(isP(p)&&a[19]){const q=a[18].slice(3),ex=[...p.br||''].filter(c=>!q.includes(c));p.vo=Math.round((+a[18].slice(0,3)-spBase({...p,r:a[11],age:a[3]}))*10)/10;p.br=q;p.bv=a[19];p.b3=a[11][3]*.7+a[11][0]*.3}
+ for(let i=0;i<a[16].length;i+=3){const c=a[16].slice(i,i+3);if(aOf(p)[c.slice(0,2)]==null)setAb(p,c.slice(0,2),+c[2])}}G.v=3}
+const load=s=>{G=typeof s==='string'?JSON.parse(s):s;ovK='';for(const p of Object.values(G.P))if(isP(p))mkPit(p,p.i);(G.rd?.c||[]).forEach(p=>isP(p)&&mkPit(p,p.id+G.y*200));if(!G.over&&G.diff==null){initGM(1);if(G.cal0)G.cal=G.cal0;delete G.ga;delete G.env}if((G.v||1)<2)upV2();if(G.v<3)upV3();return G};
+return{_t:{cpuRenew,cpuForeign,cpuFill,cpuCoach,GB},get G(){return G},lim,setOV:o=>OV=o,setNPB:o=>NP=o,sh,shD,abs_,abSum,aOf,AB,abN,TEAMS,POS,PORD,BAB,PAB,TRB,TRP,COACH,STG,INT,SLOT,REG,FRMAX,isP,war,fut,ovr,grade,market,newGame,save,load,team,roster,payroll,coachPay,room,drStart,drPool,drCan,drBid,drBest,drCpu,drMe,drPass,drTurn,drAuto,drNext,drFinish,drOrder,
+ autoDepth,autoReg,autoOrder,autoPit,regIssues,reg1,cnt1,defAt,batScore,healthy,dateOf,ds,dayOf,openDate,startSeason,stepDay,nextGame,nextSP,table,pct,gb,bs,ps,avg3,seasonWar,leaders,endRegular,psStep,rdStart,rdBid,rdCpu,rdMe,rdPass,rdOrd,rdFinish,rdBest,BON,toOff,release,cutScore,cpuCut,stCut,ask,sign,need2,faOK,prefY,mood,yen,lowLim,faDeclare,stRenew,faPool,faRank,faComp,faRivals,stFa,faDone,DIFF,diff,goalN,forecast,addMax,addBud,nego,feel,talk,breakup,mlbOdds,compCash,compList,compDo,compPick,protAuto,protVal,faLeft,faNear,speed,balls,brk,shop,outList,stance,ofrOK,cpuTrades,gdElig,gdPick,gdStart,stGd,canTrade,tradeEval,trade,ovList,ovSign,ovClosed,stMarketEnd,hire,keepCoach,stCamp,autoTrain,careerLine,eraOf,offRuns,cleanOrd,news,fillMe}
+})();
+if(typeof module!=='undefined')module.exports=E;
