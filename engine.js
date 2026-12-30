@@ -422,9 +422,9 @@ const ovGone=ix=>G.ovT[ix]!=null;
 let ovC=null,ovK='';
 function ovList(){const k=G.y+'|'+Object.keys(G.ovT).length+'|'+(G.ovx||[]).length;if(ovK===k)return ovC;ovK=k;const a=[];for(let i=0;i<OV.length;i++){if(ovGone(i))continue;const p=ovP(i);if(p.age>40||(p.age>36&&hash(i,G.y)<.4))continue;p.v=ovr(p);const d=ovDeal(p);p.ask=d.ask;p.int=d.int;a.push(p)}
  (G.ovx||[]).forEach((p,j)=>{if(ovGone('x'+j))return;const age=p.age+G.y-p.y;if(age>36)return;const q=mkOP({...p,ix:'x'+j,age,st:'架空の選手'});q.v=ovr(q);const d=ovDeal(q);q.ask=d.ask;q.int=d.int;a.push(q)});return ovC=a}
-// 関心度：メジャーの主力は日本に来ない。実績のわりに出番の少ない選手ほど前向き
-function ovDeal(p){const w=war(p),m=market(Math.max(w,0));const fl={MLB:12000,'3A':6500,KBO:8000,MEX:2600}[p.lg]||6000;let int=p.lg==='MLB'?(w>3.2?0:w>1.8?1:2):p.lg==='3A'?(p.age<=24&&w>1.5?1:3):3;if(p.jp)int=w>5?0:p.age>=34?2:1;const mult=[4,2.2,1.35,1][int]*(p.lg==='MLB'?1.35:1);return{int,ask:Math.round(Math.max(fl,m*.85+fl*.45)*mult/500)*500}}
-const INT=['日本行きの考えなし','条件しだい','前向き','とても前向き'];
+// 関心度：メジャーの主力は、よほどの大金でないと来ない。実績のわりに出番の少ない選手ほど前向き
+function ovDeal(p){const w=war(p),m=market(Math.max(w,0));const fl={MLB:12000,'3A':6500,KBO:8000,MEX:2600}[p.lg]||6000;let int=p.lg==='MLB'?(w>3.2?0:w>1.8?1:2):p.lg==='3A'?(p.age<=24&&w>1.5?1:3):3;if(p.jp)int=w>5?0:p.age>=34?2:1;const mult=[3,2.2,1.35,1][int]*(p.lg==='MLB'?1.35:1);return{int,ask:Math.round(Math.max(fl,m*.85+fl*.45)*mult/500)*500}}
+const INT=['大金なら考える','条件しだい','前向き','とても前向き'];
 const ovClosed=p=>{const n=G.neg?.['o'+p.ix];return!!(n&&n.y===G.y&&n.end)};
 function ovSign(p,sal,yr,by){// 日本野球への適応で、見込みから上下する
  const ad=rn()*5-1.5;const q=mkP({n:p.jp?p.n:p.n.includes(' ')?p.en.split(' ').slice(1).join(' '):p.n,en:p.en,age:p.age,bt:p.bt,th:p.th,pos:p.pos,sec:p.sec||'',r:p.r.map((v,k)=>clamp(Math.round(v+ad+rn()*3),1,130)),k:p.k,gp:p.gp,br:p.br,vo:p.vo,ab:(p.ab||[]).slice(),sal,yr,fr:p.jp?0:1,sv:p.jp?9:0,t:by,pt:0});q.mv=[`${p.lg==='MEX'?'メキシカンリーグ':p.lg} ${p.tm||''}`.trim(),`${G.y}年 新加入 ${TEAMS[by].n}`];G.ovT[p.ix]=1;if(by===G.me)news(`${p.jp?'':'新外国人の'}${p.n}と合意（${yen(sal)}×${yr}年）`,'big');return q}
@@ -466,7 +466,7 @@ function nego(p,kind){G.neg??={};const k=kind==='o'?'o'+p.ix:p.i;let n=G.neg[k];
 function feel(p,kind,sal,yr){const n=nego(p,kind),m=kind==='o'?ovMood(p,sal,yr,n.low):mood(p,sal,yr,G.me,n.low);return{q:m.q+(n.u-.5)*.05,why:m.why.filter(x=>!x.startsWith('希望は年'))}}
 function ovMood(p,sal,yr,A){let q=sal/A;const why=[INT[p.int]];if(yr>=2){q+=p.age>=30?.06:.02;why.push('複数年契約を歓迎')}if(yr>=3)q+=.03;return{q,why}}
 function talk(p,kind,sal,yr){const n=nego(p,kind);if(n.end)return{ok:0,end:1,msg:'今回の交渉は終わっています'};
- if(kind==='o'){if(p.int===0)return{ok:0,end:1,msg:'メジャーでの現役続行を希望しており、交渉に応じません'};if(roster(G.me).length>=lim(G.me))return{ok:0,hold:1,msg:'支配下が70人いっぱいです'};if(sal>room(G.me))return{ok:0,hold:1,msg:'選手予算を超えています'}}
+ if(kind==='o'){if(roster(G.me).length>=lim(G.me))return{ok:0,hold:1,msg:'支配下が70人いっぱいです'};if(sal>room(G.me))return{ok:0,hold:1,msg:'選手予算を超えています'}}
  if(kind==='f'){if(roster(G.me).length>=lim(G.me))return{ok:0,hold:1,msg:'支配下が70人いっぱいです'};if(sal>room(G.me))return{ok:0,hold:1,msg:'選手予算を超えています'}}
  const cutNG=kind==='r'&&!p.fr&&sal<p.sal*lowLim(p.sal)&&sal<n.cur;
  const m=kind==='o'?ovMood(p,sal,yr,n.low):mood(p,sal,yr,G.me,n.low);n.left--;let msg,ok=0;
