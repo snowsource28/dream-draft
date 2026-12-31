@@ -49,7 +49,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th{font-size:13px;color
 body.nonav .foot{bottom:env(safe-area-inset-bottom,0)}
 .teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.teams button{text-align:left;padding:10px 12px;border-left:10px solid var(--c)}.teams b{display:block;font-size:17px}
 #sheet,#peek{position:fixed;inset:0;z-index:20;background:#0009;display:none;align-items:flex-end;justify-content:center}#sheet.open,#peek.open{display:flex}
-#sheet>div,#peek>div{background:var(--bg);width:100%;max-width:680px;max-height:90%;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-content:start;overscroll-behavior:contain}
+#sheet>div,#peek>div{background:var(--bg);width:100%;max-width:680px;max-height:90%;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overscroll-behavior:contain}
 .x{position:sticky;top:-16px;margin:-16px -16px 0;padding:10px 16px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);z-index:2;gap:8px}
 .abl{display:grid;gap:6px}.abl>div{display:grid;grid-template-columns:4.5em 1fr 3.4em;gap:8px;align-items:center;font-size:15px}.abl .bar i{background:currentColor}
 #toast{position:fixed;left:16px;right:16px;width:fit-content;margin:auto;top:76px;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:30;font-size:15px;display:none}
