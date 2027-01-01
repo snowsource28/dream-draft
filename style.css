@@ -192,3 +192,4 @@ header>div{gap:6px;padding-left:12px;padding-right:8px}header>div>div:first-chil
 .dem b,.dml b{font-size:16px;line-height:1.4}.dml{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;text-align:left;padding:8px 14px}.dml small{color:var(--sub);font-size:13px;grid-column:1}.dml b{grid-column:1}.dml::after{grid-column:2;grid-row:1/4}
 .hl .f small{display:block}.tip small,.al small{display:block;font-size:13px}
 .hab span{background:var(--soft);color:var(--ink,inherit)}.hab>small{align-self:center}.opm{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:40px;padding:4px 10px;margin:6px 0;font-weight:400}.opm small{color:var(--sub)}.nwt{color:var(--ac)}
+.gd{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px;margin-top:10px;font-size:14px}.gd span{display:flex;justify-content:space-between;white-space:nowrap}
