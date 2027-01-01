@@ -44,6 +44,7 @@ const PN={P:'先発',Q:'救援',C:'捕手',1:'一塁',2:'二塁',3:'三塁',S:'�
 const teamO=()=>{const w=weak(),o=[],q=PN[w.lo[0]];if(mgr())o.push([`球団に${q}の補強を頼む`,V('club','wi'),'']);else if(!se()||G().day<=G().ms.dead)o.push([`${q}をトレードで探す`,V('club','tr'),''],[`${q}の新外国人を探す`,V('club','ov'),'']);o.push(gm()?['監督に要望を伝える',V('team','rq'),'']:['スタメンを見直す',V('team','ord'),'']);return o};
 // いま気になること：[重さ3〜1, 表情, ひとこと, 理由, 打つ手]。重い順
 function issues(){const g=G(),t=me(),o=[],add=(...x)=>o.push(x),off=!se()&&g.ph!=='post',n=gp(t),k=rank();
+ if(!mgr()&&g.owf)add(3,'h','親会社の乗り換えの話が来ています','開幕までに返事をしましょう',[['話を見る',['owo'],'']]);
  if(!mgr()){const z=E.pol(),S=E.spOn(),M=se()?E.finBase():[],f=se()?E.forecast():t.fund,net=se()?gyo():0,cap=E.capOf(t),C=E.CLUB[T[g.me].id],at=t.att?.[1]?t.att[0]/t.att[1]/cap:0,room=E.room(g.me),df=se()?t.fans-M[0].fans:0,d1=M.length>2?M.at(-1).fans-M.at(-2).fans:0;
   const why=[],cut=[['年俸の高い選手を見る',V('club','bu'),'オフに見直しましょう']];if(S?.stop)why.push('スポンサー料が止まった');if(at&&at<C[1]/C[0]-.04)why.push('お客さんが少ない');if(E.stD(t)<-1.2)why.push('1軍に人気選手が少ない');if(room<0||E.payroll(g.me)>t.base*1.02)why.push('年俸が重い');if((t.eco||0)<-.4)why.push('親会社が不調');if(z.loan>t.base*.25)why.push('借金の利息');const W=why.length?`原因：${why.slice(0,2).join('、')}`:'';
   if(S?.stop)add(3,'u','スポンサーの支払いが止まりました','早く代わりを探しましょう',[['代わりを探す',P_('sp'),'']]);else if(E.canSp()&&g.stage==='policy')add(2,'n','今年のスポンサーを選びましょう','',[['スポンサーを選ぶ',P_('sp'),'']]);
