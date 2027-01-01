@@ -174,3 +174,4 @@ header>div{gap:6px;padding-left:12px;padding-right:8px}header>div>div:first-chil
 .wp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.wp button{padding:6px 2px}.wp button.on{background:var(--acb);border-color:var(--acb);color:#fff;font-weight:700}
 .hl.rq li{cursor:default;min-height:54px}.hl.rq .f{min-width:0;flex:1}.hl.rq small{display:block}.hl.rq small span{font-weight:400}.hl li>button{flex:none;min-height:40px;padding:4px 14px}.mgc .sa{display:flex;flex-wrap:wrap;gap:4px}
 .slt{border-left:6px solid var(--c)}.slt .st1{display:block;font-size:18px}
+.nsb{min-height:44px}.nsb small{text-align:right}
