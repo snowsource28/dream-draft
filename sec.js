@@ -71,7 +71,7 @@ const acts=(a,N)=>a.slice(0,N).map(x=>`<button ${A(...x[1])}><span>${esc(x[0])}<
 const say=(m,h,s)=>{const t=h!==last;last=h;return`<div class="scr">${pic(m,s,t)}<div class="bb">${h}</div></div>`};
 const on=()=>SL>0&&G()&&!G().mg0;
 // ホームの一言。show=false の時は、気になることがある時だけ
-function card(show=true){if(!on())return'';const I=issues(),x=I[0];if(!x&&(!show||SL<2))return'';const y=x||[0,...calm(),'',[]];return`<section class="scb l${y[0]}"><button class="sct" aria-label="秘書に相談する" ${A('sec')}>${say(y[1],`<b>${esc(y[2])}</b><small>${I.length>1?`ほか${I.length-1}件・`:''}押すと相談できます</small>`,76)}</button></section>`}
+function card(show=true){if(!on())return'';const I=issues().filter(i=>i[2]!=='スポンサーの商談が来ています'),x=I[0];if(!x&&(!show||SL<2))return'';const y=x||[0,...calm(),'',[]];return`<section class="scb l${y[0]}"><button class="sct" aria-label="秘書に相談する" ${A('sec')}>${say(y[1],`<b>${esc(y[2])}</b><small>${I.length>1?`ほか${I.length-1}件・`:''}押すと相談できます</small>`,76)}</button></section>`}
 // 月の概要に添える一言
 function month(){if(!on()||mgr())return'';const x=issues().find(x=>x[0]>1);return x?`<div class="scm">${pic(x[1],60)}<div class="bb"><b>${esc(x[2])}</b>${x[3]?`<small>${esc(x[3])}</small>`:''}</div></div>`:''}
 function view(){const g=G();let m,h,b;const K=mgr()?[['tm','チームの弱点']]:[['mo','お金'],['fa','人気'],['tm','戦力']];
