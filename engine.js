@@ -545,8 +545,8 @@ function upG(){const M={};for(const a of NP||[])M[nk(a[1])+a[3]]=a;const dy=G.y-
 function monthly(){for(const p of Object.values(G.P))if(!p.r1)markG(p);popMon();wiChk(1);const before={};for(const p of Object.values(G.P))if(p.t===G.me)before[p.i]=ovr(p);const up=[];for(const p of Object.values(G.P)){grow(p);abMonth(p);p.cd=clamp(Math.round(p.cd*.4+rn()*1.1),-2,2);if(p.br&&p.br.length<7&&p.t>=0&&rnd()<(p.tr===4?.035:.004)){const c=pick(Object.keys(BR).filter(x=>!p.br.includes(x)&&!('FP'.includes(x)&&/[FP]/.test(p.br))));p.br+=c;if(p.bv)p.bv+='1';p.r[3]=clamp(p.r[3]+1.5,1,130);if(p.t===G.me)news(`${p.n}が新しい変化球「${BR[c]}」を習得`,'up')}}
  for(const p of roster(G.me)){const d=ovr(p)-before[p.i];if(d>=2)up.push([p,d])}up.sort((a,b)=>b[1]-a[1]);if(up.length)news('成長：'+up.slice(0,5).map(([p,d])=>`${p.n}（総合+${d}）`).join('、'),'up')}
 // ---- 1日進める ----
-function startSeason(){delete G.nw;spAuto();delete G.snap;setGl();for(const t of G.T){t.hr=0;t.er=[0,0]}G.ph='season';G.day=0;delete G.stage;for(const p of Object.values(G.P))trackP(p);wiChk();delete G.rtq;delete G.rtd;G.dem=G.demr=null;for(const p of Object.values(G.P)){if(p.t<0)continue;p.r0=p.r.slice();if(p.tw)p.tw.r0=p.tw.r.slice()}for(const t of G.T){t.w=t.l=t.d=t.rf=t.ra=t.iw=t.il=0;t.form=[];t.sk=0;t.vs={};t.ri=0;if(au(t.i))autoDepth(t.i);else if(!t.ord.length||regIssues(t.i).length)autoDepth(t.i)}
- for(const p of Object.values(G.P)){p.s=blankS();p.f=blankS();p.lg=[];p.ft=0;p.d1=0;p.cd=clamp(Math.round(rn()),-2,2)}mkSched();for(const p of Object.values(G.P))markG(p);for(const t of G.T){fanLog(t);markF(t)}G.cs=null;G.aw=null;news(`${G.y}年シーズンが開幕！`,'big');sb().R=[];sbOpen()}
+function startSeason(){delete G.nw;spAuto();offQ(3);delete G.snap;setGl();for(const t of G.T){t.hr=0;t.er=[0,0]}G.ph='season';G.day=0;delete G.stage;for(const p of Object.values(G.P))trackP(p);wiChk();delete G.rtq;delete G.rtd;G.dem=G.demr=null;for(const p of Object.values(G.P)){if(p.t<0)continue;p.r0=p.r.slice();if(p.tw)p.tw.r0=p.tw.r.slice()}for(const t of G.T){t.w=t.l=t.d=t.rf=t.ra=t.iw=t.il=0;t.form=[];t.sk=0;t.vs={};t.ri=0;if(au(t.i))autoDepth(t.i);else if(!t.ord.length||regIssues(t.i).length)autoDepth(t.i)}
+ for(const p of Object.values(G.P)){p.s=blankS();p.f=blankS();p.lg=[];p.ft=0;p.d1=0;p.cd=clamp(Math.round(rn()),-2,2)}mkSched();for(const p of Object.values(G.P))markG(p);for(const t of G.T){fanLog(t);markF(t)}G.cs=null;G.aw=null;news(`${G.y}年シーズンが開幕！`,'big');if(G.mf?.length)G.mf[0].fans=team(G.me).f0??50;sb().R=[];sbOpen()}
 // 自分の球団の次の試合を、見ながら進める準備
 function liveNew(){let h,a,o={};if(G.ph==='season'){const g=(G.sch[G.day]||[]).find(g=>g[0]===G.me||g[1]===G.me);if(!g)return null;[h,a]=g;o.sp={[h]:nextSP(h),[a]:nextSP(a)}}else{const x=psMine();if(!x)return null;[h,a]=psHome(x);o={post:1,nodraw:x.k==='js',sp:{[h]:nextSP(h,1),[a]:nextSP(a,1)}}}o.live={ev:[],man:0};return{h,a,sp:o.sp,J:o.live,gen:gameG(h,a,o),g:null}}
 const psMine=()=>G.ph==='post'&&G.cs?.s.find(x=>x.k===G.stage&&!x.win&&x.win!==0&&(x.a===G.me||x.b===G.me))||null;
@@ -776,7 +776,7 @@ function ownYear(){delete G.owf;for(const t of G.T){const my=t.i===G.me;t.oy??=m
 function ownAns(k){const f=G.owf?.find(x=>x.k===k),t=team(G.me);if(!G.owf)return false;if(f)ownSet(t,OWT.find(o=>o.k===k),f.v);delete G.owf;return true}
 // 使えるお金の倍率を、途中で変える
 function setMx(x){const o=G.mx||1;if(x===o||!MXL.some(m=>m[0]===x))return false;for(const t of G.T){const v=Math.round(b0(t)*(x-o)/100)*100;t.base+=v;t.bud=Math.max(Math.round(t.base*.6),t.bud+v)}G.mx=x;return true}
-// ---- 広告枠のスポンサー ---- 開幕、6月1日、8月1日に商談が来る。枠は人気でふえる
+// ---- 広告枠のスポンサー ---- 開幕と7月1日（第1四半期の決算の後）に商談が来る。ほかの月の初めは、枠が空いていれば1社だけ来る。枠は人気でふえる
 // pol().sb={L:契約中, O:申し込み, R:終わった契約の結果, till:申し込みの期限, go:営業を使った, y0:この年は基本の広告料をへらさない, ev:監督モードの催し}
 // 契約 {k,n,v:月額,y,e:終わる年と日,ln:期間,sz:使う枠,b:[条件,目標,額,説明],s:始めた時の数字,fn,pre}
 const SBT=[{k:'build',n:'建設会社',v:1,ln:1},{k:'ice',n:'アイスのメーカー',v:1.02,ln:0},{k:'sec',n:'警備会社',v:.9,ln:2},{k:'rail',n:'鉄道会社',v:.84,ln:1,b:['att',.4]},{k:'eng',n:'栄養ドリンクの会社',v:.8,ln:0,b:['win',.55]},{k:'burg',n:'ハンバーガーチェーン',v:.8,ln:0,b:['hr',.55]},{k:'med',n:'製薬会社',v:.82,ln:1,b:['era',.45]},{k:'wat',n:'時計メーカー',v:.72,ln:1,b:['rk',.7]},{k:'toy',n:'おもちゃメーカー',v:.8,ln:1,fn:.2},{k:'trip',n:'旅行会社',v:.66,ln:1,pre:.36},{k:'elec',n:'大手家電メーカー',v:2.3,ln:1,sz:2},{k:'disc',n:'激安量販店',v:1.3,ln:0,fn:-.3}];
@@ -785,7 +785,7 @@ const sb=()=>pol().sb??={L:[],O:[],R:[],y0:0},sbN=(f,t=team(G.me))=>sbTh(t).filt
 const sbSn=t=>clubOf(t)[6]*1e4*(t.spm||1)*(1+.05*(t.eco||0)),sbM=()=>G.last/30.4,sbU=()=>{const t=team(G.me);return sbSn(t)*.05/sbM()*clamp(1+(t.fans-50)/110,.6,1.5)};
 // 始めの人気で埋まる枠の分だけ、基本の広告料からへらす（ふつうに契約すれば前と同じ、人気が上がった分は上乗せ）
 const sbCut=t=>['season','post'].includes(G.ph)&&G.y>(sb().y0||0)?sbSn(t)*.05*sbN(50,t)*.85:0;
-const sbWin=()=>[0,dayOf(6,1),dayOf(8,1)],sbNext=()=>sbWin().find(d=>d>G.day)??G.last+1,sbEnd=o=>o.ln===0?sbNext():G.last+1,sbMo=o=>(sbEnd(o)-G.day)/30.4;
+const sbWin=()=>[0,dayOf(7,1)],sbNext=()=>sbWin().find(d=>d>G.day)??G.last+1,sbEnd=o=>o.ln===0?sbNext():G.last+1,sbMo=o=>(sbEnd(o)-G.day)/30.4;
 const sbSt=()=>{const t=team(G.me);return{y:G.y,d:G.day,w:t.w,l:t.l,hr:t.hr||0,er:(t.er||[0,0]).slice(),att:(t.att||[0,0]).slice()}};
 function sbMk(k){const s=SBT.find(x=>x.k===k),t=team(G.me),u=sbU()*(1+rn()*.08),v=Math.max(10,Math.round(u*s.v/10)*10),o={k,n:s.n,v,ln:s.ln,sz:s.sz||1,fn:s.fn||0,pre:s.pre?Math.round(u*s.pre*sbMo(s)/50)*50:0,q:rnd()*.2-.1,up:0};
  if(s.b){const c=s.b[0],g=t.w+t.l+t.d,x=Math.round(u*s.b[1]*sbMo(s)/50)*50,gs=Math.max(1,(sbEnd(s)-G.day)/(G.last+1)*143);let n=0,d='';if(c==='att'){const a=t.att?.[1]?t.att[0]/t.att[1]:crowd(t);n=clamp(Math.round(a/capOf(t)*100)+1,50,96);d=`平均の入場率${n}%以上`}if(c==='win')d='期間中に勝ち越し';if(c==='hr'){n=Math.max(5,Math.round((g>15?t.hr/g*.5+.42:.85)*gs*1.03));d=`期間中に本塁打${n}本`}if(c==='era'){n=Math.round(clamp(g>15&&t.er?.[1]?t.er[0]*27/t.er[1]*.5+1.65:3.3,2.6,3.9)*10)/10;d=`期間中の防御率${n.toFixed(1)}0以下`}if(c==='rk'){n=3;d='シーズン終了時に3位以内'}o.b=[c,n,x,d]}return o}
@@ -793,6 +793,7 @@ function sbOpen(){const s=sb();s.O=[];s.go=0;s.nw=1;s.till=Math.min(G.day+30,G.l
 // 商談の間だけ、前からの契約を1か月分の違約金でやめて、枠を空けられる
 const sbCut1=c=>Math.round(c.v/10)*10,sbOld=c=>c.s.d<G.day||c.s.y<G.y;
 function sbDrop(k){const s=sb(),c=s.L.find(c=>c.k===k);if(!c||!sbCan()||!sbOld(c))return false;s.L=s.L.filter(x=>x!==c);money('spon',-sbCut1(c));news(`${c.n}との契約を終えました（違約金${yen(sbCut1(c))}）`);return true}
+function sbOne(){const s=sb(),d=dateOf();if(d.getDate()!==1||G.day<20||G.day>G.last-20||s.O.length||!sbFree())return 0;const k=shuf(SBT.filter(x=>!s.L.some(c=>c.k===x.k)&&(x.sz||1)<=sbFree()).map(x=>x.k))[0];if(!k)return 0;s.R=[];s.nw=1;s.go=1;s.till=Math.min(G.day+29,G.last);s.O=[sbMk(k)];if(G.mode==='mgr'){sbAuto();return s.ev?1:0}return 1}
 const sbO=k=>sb().O.find(o=>o.k===k),sbCan=()=>G.ph==='season'&&G.mode!=='mgr'&&G.day<=(sb().till??-1)&&(sb().O.length>0||!sb().go);
 function sbSign(k){const s=sb(),o=sbO(k);if(!o||G.ph!=='season'||sbFree()<o.sz)return false;const{q,up,...c}=o;s.O=s.O.filter(x=>x!==o);s.L.push({...c,y:G.y+(o.ln===2?1:0),e:o.ln===0?sbNext():999,s:sbSt()});if(o.pre)money('spon',o.pre);news(`${o.n}と広告の契約を結びました（月${yen(o.v)}）`);return true}
 // 上乗せの交渉：断られると、その会社との話は終わる
@@ -805,7 +806,7 @@ function sbAuto(){const s=sb();let n=0;for(;;){const o=s.O.filter(o=>o.sz<=sbFre
 // いまの進み具合 [文, 届いているか]
 function sbP(c){const t=team(G.me),s=c.s,[k,n]=c.b||[];if(!k||!s)return null;if(k==='win'){const w=t.w-s.w,l=t.l-s.l;return[`${w}勝${l}敗`,w>l]}if(k==='hr'){const h=(t.hr||0)-s.hr;return[`${h}本`,h>=n]}if(k==='era'){const e=t.er[0]-s.er[0],o=t.er[1]-s.er[1],r=o>0?e*27/o:0;return[o>0?`防御率${r.toFixed(2)}`:'まだ記録なし',o>0&&r<=n]}if(k==='att'){const a=t.att||[0,0],g=a[1]-s.att[1],r=g>0?(a[0]-s.att[0])/g/capOf(t)*100:0;return[g>0?`入場率${Math.round(r)}%`:'まだ記録なし',Math.round(r)>=n]}const r=table(TEAMS[G.me].lg).indexOf(t)+1;return[`${r}位`,r<=n]}
 // 1日ごと：終わった契約の上乗せを払い、商談の日なら申し込みを集める
-function sbTick(){const s=sb(),E_=s.L.filter(c=>G.y>c.y||G.y===c.y&&G.day>=Math.min(c.e,G.last+1)),w=G.day>0&&sbWin().includes(G.day);if(w||E_.length)s.R=[];for(const c of E_){const p=sbP(c);if(p?.[1]){money('spon',c.b[2]);news(`${c.n}から「${c.b[3]}」の上乗せ ${yen(c.b[2])}`,'big')}s.R.push({n:c.n,d:c.b?.[3]||'',v:p?.[1]?c.b[2]:0})}s.L=s.L.filter(c=>!E_.includes(c));if(s.O.length&&G.day>s.till)s.O=[];return w?sbOpen():0}
+function sbTick(){const s=sb(),E_=s.L.filter(c=>G.y>c.y||G.y===c.y&&G.day>=Math.min(c.e,G.last+1)),w=G.day>0&&sbWin().includes(G.day);if(w||E_.length)s.R=[];for(const c of E_){const p=sbP(c);if(p?.[1]){money('spon',c.b[2]);news(`${c.n}から「${c.b[3]}」の上乗せ ${yen(c.b[2])}`,'big')}s.R.push({n:c.n,d:c.b?.[3]||'',v:p?.[1]?c.b[2]:0})}s.L=s.L.filter(c=>!E_.includes(c));if(s.O.length&&G.day>s.till)s.O=[];return w?sbOpen():sbOne()}
 const sbDay=()=>{for(const c of sb().L)money('spon',c.v/30.4)},sbLeft=()=>G.ph!=='season'?0:sb().L.reduce((a,c)=>a+c.v/30.4*Math.max(0,(c.y>G.y?G.last+1:Math.min(c.e,G.last+1))-G.day),0);
 // 監督モード：新しいスポンサーの催しに出す選手を決める
 function sbEv(id){const e=sb().ev;if(!e)return null;delete sb().ev;const p=G.P[id];if(!p){rgA('own',-3);return{v:-3}}p.pp=Math.min(99,p.pp+3);p.cd=clamp(p.cd-1,-2,2);rgA('own',4);return{v:4,p:p.i}}
@@ -913,6 +914,8 @@ function finRep(a,b){const d=k=>(b.fin[k]||0)-(a.fin[k]||0),sm=K=>K.reduce((s,k)
  const na=x=>x.fund+x.fa-x.loan-x.ml,up=-d('up'),net=na(b)-na(a)+up,int=-d('int'),col=inc-pay-run-int-net;
  const it={};for(const k of['gate','food','goods','tv','spon','ps','trin','par','pay','coach','staff','trip','farm','ops','cogs','ad','bon','trout','stad','fac','int'])if(d(k))it[k]=Math.round(d(k));it.dep=Math.round(-(col+d('stad')+d('fac')));
  return{it,inc:{gate:d('gate'),shop:d('food')+d('goods'),ad:d('tv')+d('spon'),etc:d('ps')+d('trin')+Math.max(0,par)},si:inc,pay,run,col,int,net,up,inv,bs:{cash:b.fund,fa:b.fa,loan:b.loan,ml:b.ml,na:na(b)},w:b.w-a.w,l:b.l-a.l,d:b.d-a.d,att:b.att[1]>a.att[1]?Math.round((b.att[0]-a.att[0])/(b.att[1]-a.att[1])):0,fans:b.fans,df:b.fans-a.fans}}
+// オフの四半期。10〜12月は現役ドラフトの後、1〜3月は開幕の時に締める。G.q9=9月末の数字と、その年の収支の合計。できた収支は G.mf に rp つきで入れる
+function offQ(m){if(G.mode==='mgr'||!G.mf?.length)return 0;const t=team(G.me),b={...finSnap(m,0),w:0,l:0,d:0,att:[0,0]},q=G.q9;let a=null,c=b;if(m===12){delete G.q9;if(!q)return 0;a=q.a;const f={...q.fin};for(const k in t.fin)f[k]=(f[k]||0)+t.fin[k];c={...b,fin:f}}else{a=G.mf.at(-1);if(a.m!==12)return 0}b.rp=finRep({...a,w:0,l:0,d:0,att:[0,0]},c);G.mf.push(b);return m}
 // 決算。資金がマイナスなら破産
 const repayY=v=>{const p=pol();v=Math.min(v,p.loan);p.loan-=v;money('rep',-v)};
 function settle(){const sp0=spGot();finBase();bookV();const t=team(G.me),r=G.rank[TEAMS[G.me].lg].indexOf(G.me)+1;spBonus();const z=pol();if(z.loan)repayY(Math.ceil(z.loan*.1));z.bv=Math.round(z.bv*(1-DEP));if(z.mort&&--z.mort.n<=0){delete z.mort;news('球場の分割払いが終わりました','big')}if(spOn()?.last&&G.rank[TEAMS[G.me].lg].indexOf(G.me)===5){news(`最下位のため、${z.sp.n}との契約が打ち切られました`,'big');z.sp.y=G.y}
@@ -920,7 +923,7 @@ function settle(){const sp0=spGot();finBase();bookV();const t=team(G.me),r=G.ran
  const ok=r<=G.goal,plus=t.fund-pol().loan>=t.fund0-(t.loan0||0);G.trust=clamp(G.trust+(ok?12:-6*(r-G.goal))+(plus?4:-4)+(G.champ===G.me?10:0),0,100);
  const x={y:G.y,rank:r,goal:G.goal,ok,fund0:Math.round(t.fund0),fund:Math.round(t.fund),fin:Object.fromEntries(Object.entries(t.fin).map(([k,v])=>[k,Math.round(v)])),trust:Math.round(G.trust),att:t.att?.[1]?Math.round(t.att[0]/t.att[1]):0,eco:t.eco||0,loan:pol().loan,em:pol().emy===G.y?1:0};delete t.att;G.fs.push(x);if(G.fs.length>40)G.fs.shift();
  if(t.fund<0){G.over={y:G.y,fund:Math.round(t.fund)};G.ph='over';news(`${TEAMS[G.me].f}は資金が尽きて破産しました`,'big');return false}
- t.fund=x.fund;const ex=Math.round(Math.max(0,x.fund-pol().loan-b0(t)*.45)*.75/100)*100;if(ex){t.fund-=ex;x.fin.up=-ex;x.fund=t.fund}t.fund0=t.fund;t.loan0=pol().loan;{const e=finSnap(12,0);e.att=x.att?[x.att,1]:[0,0];e.fin.up=x.fin.up||0;const a={...G.mf[0],att:[0,0]};x.rp=finRep(a,e);if(sp0)sp0.got+=Math.round(sp0B);x.rp.sp=sp0}t.fin=newFin();G.mf=null;return true}
+ t.fund=x.fund;const ex=Math.round(Math.max(0,x.fund-pol().loan-b0(t)*.45)*.75/100)*100;if(ex){t.fund-=ex;x.fin.up=-ex;x.fund=t.fund}t.fund0=t.fund;t.loan0=pol().loan;{const e=finSnap(12,0);e.att=x.att?[x.att,1]:[0,0];e.fin.up=x.fin.up||0;const a={...G.mf[0],att:[0,0]};x.rp=finRep(a,e);if(sp0)sp0.got+=Math.round(sp0B);x.rp.sp=sp0}G.q9={a:G.mf.at(-1),fin:{...x.fin}};t.fin=newFin();G.mf=null;finBase();return true}
 // 資金を今季の選手予算へ回す。オーナーの信頼が低いと多くは出ない
 const addMax=()=>{const t=team(G.me);return Math.max(0,Math.floor(Math.min(t.fund*.5,b0(t)*(.05+G.trust/500)-(t.added||0))/1000)*1000)};
 function addBud(v){const t=team(G.me);if(v>addMax()||v<=0)return false;t.bud+=v;t.added=(t.added||0)+v;return true}
@@ -1029,7 +1032,7 @@ const coachCost=c=>c.sal;
 function hire(k,j){const c=G.cands[k][j],t=team(G.me);const o=t.co[k]&&!t.co[k].ex?t.co[k].sal:t.co[k]?.sal||0;if(c.sal-o>room(G.me))return false;t.co[k]={...c,yr:2};G.cands[k].splice(j,1);return true}
 const keepCoach=k=>{const c=team(G.me).co[k];if(c){c.yr=2;delete c.ex}};
 function stCamp(){delete G.owf;for(const t of G.T)if(au(t.i))roster(t.i).forEach(p=>{if(G.y%2||!p.tr)autoTrain(p)});for(const k in team(G.me).co){const c=team(G.me).co[k];if(c?.ex)keepCoach(k)}for(const p of Object.values(G.P)){grow(p,1/6);p.inj=Math.max(0,p.inj-120);delete p.ak;delete p.nego;delete p.ex}delete G.ng;G.neg={};G.cmp=[];G.ofr=[];delete G.prot;startSeason()}
-function stGd(want){const r=gdRun(want);G.stage='market';delete G.gd;cpuTrades(9,3);return r}
+function stGd(want){const r=gdRun(want);G.stage='market';delete G.gd;offQ(12);cpuTrades(9,3);return r}
 // ---- 選手の人気とファン ----
 // p.pp=人気(1〜99)、p.p0=前の月の人気、p.jt/p.jy/p.mvn=今の球団、入った年、移籍の回数、p.ks=甲子園の実績の番号、p.am=架空の新人のアマチュア成績
 // t.s0=始めた時のスター性の差（元の球団のまま始めた時と、前の版のデータ）。ここからの変化が集客に出る
