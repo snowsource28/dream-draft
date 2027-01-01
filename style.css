@@ -193,3 +193,5 @@ header>div{gap:6px;padding-left:12px;padding-right:8px}header>div>div:first-chil
 .hl .f small{display:block}.tip small,.al small{display:block;font-size:13px}
 .hab span{background:var(--soft);color:var(--ink,inherit)}.hab>small{align-self:center}.opm{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:40px;padding:4px 10px;margin:6px 0;font-weight:400}.opm small{color:var(--sub)}.nwt{color:var(--ac)}
 .gd{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px;margin-top:10px;font-size:14px}.gd span{display:flex;justify-content:space-between;white-space:nowrap}
+
+.sbs{display:flex;align-items:center;gap:10px}.sbs>i{display:flex;gap:4px}.sbs>i b{width:22px;height:14px;border-radius:3px;border:2px dashed var(--line)}.sbs>i .o{border:2px solid var(--ac)}.sbs>i .u{border:2px solid var(--ac);background:var(--ac)}.sbc{border-top:1px solid var(--line);padding-top:8px;display:grid}.sbc button{margin-top:6px}.two small,.sbc button small,.sbl small{display:block}
