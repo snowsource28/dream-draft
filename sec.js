@@ -48,7 +48,7 @@ function issues(){const g=G(),t=me(),o=[],add=(...x)=>o.push(x),off=!se()&&g.ph!
  if(!mgr()&&g.owf)add(3,'h','親会社の乗り換えの話が来ています','開幕までに返事をしましょう',[['話を見る',['owo'],'']]);
  if(!mgr()){const z=E.pol(),S=E.spOn(),M=se()?E.finBase():[],f=se()?E.forecast():t.fund,net=se()?gyo():0,cap=E.capOf(t),C=E.CLUB[T[g.me].id],at=t.att?.[1]?t.att[0]/t.att[1]/cap:0,room=E.room(g.me),df=se()?t.fans-M[0].fans:0,d1=M.length>2?M.at(-1).fans-M.at(-2).fans:0;
   const why=[],cut=[['年俸の高い選手を見る',V('club','bu'),'オフに見直しましょう']];if(S?.stop)why.push('スポンサー料が止まった');if(at&&at<C[1]/C[0]-.04)why.push('お客さんが少ない');if(E.stD(t)<-1.2)why.push('1軍に人気選手が少ない');if(room<0||E.payroll(g.me)>t.base*1.02)why.push('年俸が重い');if((t.eco||0)<-.4)why.push('親会社が不調');if(z.loan>t.base*.25)why.push('借金の利息');const W=why.length?`原因：${why.slice(0,2).join('、')}`:'';
-  if(S?.stop)add(3,'u','スポンサーの支払いが止まりました','早く代わりを探しましょう',[['代わりを探す',P_('sp'),'']]);else if(E.canSp()&&g.stage==='policy')add(2,'n','今年のスポンサーを選びましょう','',[['スポンサーを選ぶ',P_('sp'),'']]);
+  if(S?.stop)add(3,'u','スポンサーの支払いが止まりました','早く代わりを探しましょう',[['代わりを探す',P_('sp'),'']]);else if(E.canSp()&&(g.stage==='policy'||g.ph==='off'&&g.pdk!==g.y))add(2,'n','今年のスポンサーを選びましょう','',[['スポンサーを選ぶ',P_('sp'),'']]);
   if(E.sbCan()&&E.sb().O.length)add(2,'h','スポンサーの商談が来ています',`広告枠が${E.sbFree()}つ空いています`,[['商談をする',['sbo'],'']]);if(se()&&f<0){const a=money().filter(x=>x[1][2]!=='sp').slice(0,2),need=Math.ceil(-f/1000)*1000,cn=E.loanMax()-z.loan;if(cn>=need)a.push([`${oku(need)}を借りる`,P_('lo'),'利息がかかります']);add(3,'u',`このままだと年度末に${oku(-f)}足りません`,cn>=need?W:'借りられる額を超えています。このままだと破産のおそれがあります',a.length?a:cut)}
   else if(se()&&net<-t.base*.06&&n>=10)add(2,'w',`今年は${oku(-net)}の赤字になりそうです`,W,(x=>x.length?x:cut)(money().slice(0,3)));
   if(se()&&n>=20&&(df<=-6||d1<=-3||t.fans<35))add(t.fans<30||df<=-12?3:2,'w',df<=-6?`人気が開幕から${Math.round(-df)}下がっています`:d1<=-3?`人気がこの1か月で${Math.round(-d1)}下がりました`:`人気が${Math.round(t.fans)}しかありません`,E.pct(t)<.47?'負けが続くと、お客さんも離れます':z.tkm>1.1?'チケットの高さも響いています':E.stD(t)<-1.2?'1軍に人気選手が少ないのも響いています':'',fans().slice(0,3));
@@ -58,7 +58,7 @@ function issues(){const g=G(),t=me(),o=[],add=(...x)=>o.push(x),off=!se()&&g.ph!
   if(g.trust<30)add(2,'w','オーナーの信頼が下がっています',`目標は${E.goalN(g.goal)}です`,teamO().slice(0,2));
   if(gm()&&E.mgOf(g.me)?.rel<30)add(2,'w','監督との関係が悪くなっています','',[['監督を見る',V('team','mg'),'']]);
   if(se()&&at>.95&&n>=30&&E.canTk()&&z.tkm<1.15){const q={tkm:Math.round((z.tkm+.05)*100)/100};if(inc(q)>3000)add(1,'h','球場がほぼ満員です','少し値上げしても来てもらえそうです',[[`チケットを${E.tkY(q.tkm).toLocaleString()}円に`,P_('in'),fx(inc(q),fanM(q)-fanM())]])}
-  if(g.stage==='policy'&&t.fund-z.loan>t.base*.3)add(1,'h','資金に余裕があります','ためすぎた分は、決算で親会社に納めます',[['設備に投資する',P_('fa'),''],['球場を見る',P_('st'),'']]);
+  if((g.stage==='policy'||g.ph==='off'&&g.pdk!==g.y)&&t.fund-z.loan>t.base*.3)add(1,'h','資金に余裕があります','ためすぎた分は、決算で親会社に納めます',[['設備に投資する',P_('fa'),''],['球場を見る',P_('st'),'']]);
   if(se()&&n>=60&&g.day<=g.ms.dead){const p=E.roster(g.me).filter(p=>E.faLeft(p)===0&&p.yr<=1&&!p.fr).sort((a,b)=>E.ovr(b)-E.ovr(a))[0];if(p&&E.ovr(p)>=72)add(1,'n',`${p.n}が今オフFAになるかもしれません`,'残すなら年俸の余裕を。放出するなら7月31日までです',[['選手を見る',['p',p.i],''],['トレードを考える',V('club','tr'),'']])}
  }else{
   if(se()&&g.trust<30)add(3,'u','球団からの評価が下がっています','20を切ると解任されます。',teamO());
