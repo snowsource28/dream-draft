@@ -29,6 +29,7 @@ function money(){const z=E.pol(),o=[],mn=me().base*.0015,f0=fanM(),S=E.spOn(),ad
  if(E.canTk()){const b=bestT();put(`チケットを${E.tkY(b[0]).toLocaleString()}円に${b[0]>z.tkm?'上げる':'下げる'}`,P_('in'),{tkm:b[0]})}
  for(const[k,n]of[['gd','グッズ'],['fd','飲食']]){const B=E.POL[k].map((x,i)=>[i,i===z[k]?-1e9:inc({[k]:i})]).sort((a,b)=>b[1]-a[1])[0];put(`${n}を「${E.POL[k][B[0]].n}」に`,P_('in'),{[k]:B[0]})}
  if(z.ad>0)put(`宣伝を「${ad[z.ad-1].n}」に減らす`,P_('in'),{ad:z.ad-1});
+ {const D0=E.dpEst(),B=[['sal','営業'],['adm','事務']].filter(([k])=>z[k]>0).map(([k,n])=>[k,n,E.dpEst({[k]:z[k]-1})]).map(([k,n,e])=>[k,n,(e.y-D0.y)*left(),e.fn-D0.fn]).sort((a,b)=>b[2]-a[2])[0],C=[['sal','営業'],['adm','事務']].filter(([k])=>z[k]<2).map(([k,n])=>[k,n,E.dpEst({[k]:z[k]+1})]).map(([k,n,e])=>[k,n,(e.y-D0.y)*left(),e.fn-D0.fn]).sort((a,b)=>b[2]-a[2])[0];for(const[q,w]of[[B,'減らす'],[C,'戻す']])if(q&&q[2]>mn)o.push([`${q[1]}の経費を${w}`,P_('ks'),fx(q[2],q[3]),q[2]])}
  if(se()&&G().day<=G().ms.dead||G().stage==='market'){const p=E.roster(G().me).filter(p=>p.sal>=8000&&!p.nw).sort((a,b)=>b.sal/Math.max(1,E.ovr(b)-45)-a.sal/Math.max(1,E.ovr(a)-45))[0];if(p)o.push([`${p.n}のトレードを探す`,V('club','tr'),`年俸 ${E.yen(p.sal)}`,mn])}
  return o.sort((a,b)=>b[3]-a[3])}
 // 2軍にいる人気選手。1軍に上げると客足が伸びる
@@ -52,6 +53,7 @@ function issues(){const g=G(),t=me(),o=[],add=(...x)=>o.push(x),off=!se()&&g.ph!
   else if(se()&&net<-t.base*.06&&n>=10)add(2,'w',`今年は${oku(-net)}の赤字になりそうです`,W,(x=>x.length?x:cut)(money().slice(0,3)));
   if(se()&&n>=20&&(df<=-6||d1<=-3||t.fans<35))add(t.fans<30||df<=-12?3:2,'w',df<=-6?`人気が開幕から${Math.round(-df)}下がっています`:d1<=-3?`人気がこの1か月で${Math.round(-d1)}下がりました`:`人気が${Math.round(t.fans)}しかありません`,E.pct(t)<.47?'負けが続くと、お客さんも離れます':z.tkm>1.1?'チケットの高さも響いています':E.stD(t)<-1.2?'1軍に人気選手が少ないのも響いています':'',fans().slice(0,3));
   if(z.loan&&z.loan>E.loanMax()*.75)add(2,'w','借金が上限に近づいています',`残り${oku(z.loan)}　金利${(E.loanRate()*100).toFixed(1)}%`,[['借金を見る',P_('lo'),'']]);else if(z.loan&&t.fund-z.loan>t.base*.35)add(1,'n','いまの資金なら借金を返せます',`金利${(E.loanRate()*100).toFixed(1)}%`,[['借金を返す',P_('lo'),'']]);
+  {const e=E.dpE(z),a=E.dpA(z);if(Math.min(e,a)<-.9){const w=e<a?'営業':'事務';add(z[e<a?'sal':'adm']<2?2:1,'w',`${w}の人手が足りていません`,e<a?'スポンサー料やお客さんが減り始めています':'仕入れのむだや手違いが増え、選手の疲れも抜けにくくなっています',[['経費を見直す',P_('ks'),'']])}}
   if(room<0)add(2,'w',`年俸が上限を${oku(-room)}超えています`,'',[['トレードで減らす',V('club','tr'),''],['使える額を増やす',V('club','bu'),'']]);
   if(g.trust<30)add(2,'w','オーナーの信頼が下がっています',`目標は${E.goalN(g.goal)}です`,teamO().slice(0,2));
   if(gm()&&E.mgOf(g.me)?.rel<30)add(2,'w','監督との関係が悪くなっています','',[['監督を見る',V('team','mg'),'']]);
